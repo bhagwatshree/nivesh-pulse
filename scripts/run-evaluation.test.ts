@@ -290,6 +290,59 @@ describe('runSettle', () => {
   })
 })
 
+describe('write-once safety: wrong day or wrong time', () => {
+  const selected = (): LedgerResponse => ({
+    policy: [{ record: makePolicy('2026-12-01'), sha256: 'x' }],
+    records: [{ kind: 'selection', date: '2026-12-03', record: makeSelection('2026-12-03', 'TCS'), sha256: 'x' }],
+  })
+
+  it('refuses to settle while the session is still running, and stores nothing', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY, [INDEX]: INDEX_DAY } })
+    const noon = Date.parse('2026-12-03T12:00:00+05:30')
+    await expect(runSettle(s.deps(noon), '2026-12-03')).rejects.toThrow('Too early to settle')
+    expect(s.io.save).not.toHaveBeenCalled()
+    expect(s.io.fetchCandles).not.toHaveBeenCalled()
+  })
+
+  it('settles from 15:30 IST', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY, [INDEX]: INDEX_DAY } })
+    const result = await runSettle(s.deps(Date.parse('2026-12-03T15:30:00+05:30')), '2026-12-03')
+    expect(result.outcome).toBe('close')
+  })
+
+  it('refuses a date in the future', async () => {
+    const s = setup({ ledger: selected() })
+    await expect(runSettle(s.deps(SETTLE_TIME), '2026-12-04')).rejects.toThrow('in the future')
+    expect(s.io.save).not.toHaveBeenCalled()
+  })
+
+  it('records an earlier missed day as data unavailable without reading any prices, never from another day', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY, [INDEX]: INDEX_DAY } })
+    const nextDay = Date.parse('2026-12-04T15:47:00+05:30')
+    const result = await runSettle(s.deps(nextDay), '2026-12-03')
+    expect(result.outcome).toBe('no_trade')
+    expect(s.io.fetchCandles).not.toHaveBeenCalled()
+    expect(DayRecordSchema.parse(saved(s, 'trade')[0].record)).toMatchObject({
+      date: '2026-12-03',
+      kind: 'no_trade',
+      reason: 'data_unavailable',
+    })
+  })
+
+  it('ranks only from today, not from an earlier day', async () => {
+    const s = setup({ candles: { [TCS]: UP } })
+    await expect(runRank(s.deps(RANK_TIME), '2026-11-30')).rejects.toThrow('basis day must be today')
+    expect(s.io.save).not.toHaveBeenCalled()
+  })
+
+  it('refuses to rank before the session has closed', async () => {
+    const s = setup({ candles: { [TCS]: UP } })
+    const midday = Date.parse('2026-12-02T12:00:00+05:30')
+    await expect(runRank(s.deps(midday))).rejects.toThrow('Too early to rank')
+    expect(s.io.save).not.toHaveBeenCalled()
+  })
+})
+
 describe('runNotice', () => {
   it('sends the "did not finish" message, or prints it in a dry run', async () => {
     const s = setup()

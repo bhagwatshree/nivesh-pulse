@@ -61,6 +61,15 @@ The shipped rates are placeholders (labelled provisional). To record the ones yo
 - The repository needs the variable `REPORT_TO` (who gets the notices) and the secrets `SCAN_SHARED_SECRET` and `RESEND_API_KEY`.
 - If the select job fails or no stock is selected, you get an email before the open.
 
+## Running a job by hand
+
+Records are written once and cannot be fixed, so the jobs refuse to run at the wrong time:
+
+- **Rank and settle** only after 15:30 IST, and only for today. An earlier day is not re-read from the data source; settling an earlier day records "data unavailable" without any prices.
+- **Select** only before 09:15 IST.
+
+The full operating guide, including deploy, rollback and common failures, is in `specs/003-paper-trading-evaluation/runbook.md`.
+
 ## Checking the record
 
 ```text

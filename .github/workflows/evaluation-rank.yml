@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: 'Optional: the day whose data is used (YYYY-MM-DD). Leave empty for today.'
+        description: 'Leave empty. Must be today if given, and only after 15:30 IST: an earlier day or an early run is refused.'
         required: false
 
 permissions:

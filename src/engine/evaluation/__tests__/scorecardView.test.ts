@@ -45,6 +45,12 @@ describe('scorecard view (NFR-004)', () => {
     expect(provisional.notices.some((n) => n.startsWith('Provisional'))).toBe(true)
   })
 
+  it('says how many shadow-run days are not counted, only when there are some', () => {
+    expect(view().notices.join(' ')).not.toContain('shadow run')
+    const v = view(base100().slice(0, 10), [zeroPolicy({ effectiveFrom: '2027-01-09' })])
+    expect(v.notices.join(' ')).toContain('5 earlier days from the shadow run')
+  })
+
   it('adds the policy-changed notice only when the pass mark was changed', () => {
     expect(view().notices.join(' ')).not.toContain('pass mark was changed')
     const changed = view(base100(), [zeroPolicy(), zeroPolicy({ effectiveFrom: '2027-03-01', reason: 'tune' })])

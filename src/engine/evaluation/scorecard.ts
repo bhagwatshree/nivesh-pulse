@@ -26,6 +26,8 @@ export interface Scorecard {
   /** Trade and no-trade days; closed days are not counted. */
   daysRecorded: number
   closedDays: number
+  /** Records dated before the first policy entry (the shadow run): shown elsewhere, never counted. */
+  shadowDaysExcluded: number
   noTradeByReason: Record<string, number>
   capital: number
   net: { amount: number; fraction: number }
@@ -51,7 +53,15 @@ export function buildScorecard(input: ScorecardInput): Scorecard {
   const latest = policyInForce(input.policy, '9999-12-31')
   const rated = getRateSet(latest.rateSetId, sets) ? costRatesFor(latest, sets) : null
 
-  const days = [...input.days].sort((a, b) => a.date.localeCompare(b.date))
+  // The evaluation clock: once a policy entry exists, days before the earliest one are the shadow run and
+  // are not counted. Before any entry exists nothing is excluded, so the shadow run can be watched.
+  const start = input.policy.reduce<string | undefined>(
+    (best, p) => (best === undefined || p.effectiveFrom < best ? p.effectiveFrom : best),
+    undefined,
+  )
+  const counted = start === undefined ? input.days : input.days.filter((d) => d.date >= start)
+  const shadowDaysExcluded = input.days.length - counted.length
+  const days = [...counted].sort((a, b) => a.date.localeCompare(b.date))
   const noTradeByReason: Record<string, number> = {}
   let closedDays = 0
   let noTradeDays = 0
@@ -119,6 +129,7 @@ export function buildScorecard(input: ScorecardInput): Scorecard {
     remainingTrades: Math.max(0, latest.minTrades - trades),
     daysRecorded: trades + noTradeDays,
     closedDays,
+    shadowDaysExcluded,
     noTradeByReason,
     capital: latest.capital,
     net: { amount: cumulative, fraction: cumulative / latest.capital },

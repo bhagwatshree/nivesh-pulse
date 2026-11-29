@@ -177,8 +177,8 @@ description: "Task list for Six-Month Paper Trading Evaluation (One Stock a Day)
 ## Phase 9: Guardrail verification
 
 - [X] T058 Run `/speckit.guardrails.review` and resolve blocking findings — `review.md`: 5 blockers (R1 to R5) and the missing UI tests (R6) fixed; PASS WITH WARNINGS
-- [ ] T059 Generate or update the QA test plan with `/speckit.guardrails.testplan` (traces every acceptance scenario and FR to tests; testing.md)
-- [ ] T060 Generate the runbook and release checklist with `/speckit.guardrails.runbook` (rollback: disable the two workflows and revert the report step, `wrangler rollback`; log events and SLIs from plan.md; the pre-open notice) (observability profile: runbook entries for alerts)
+- [X] T059 Generate or update the QA test plan with `/speckit.guardrails.testplan` (traces every acceptance scenario and FR to tests; testing.md) — `testplan.md`: 40 test cases; all 16 acceptance scenarios have a test; live and manual cases not yet run
+- [X] T060 Generate the runbook and release checklist with `/speckit.guardrails.runbook` (rollback: disable the two workflows and revert the report step, `wrangler rollback`; log events and SLIs from plan.md; the pre-open notice) (observability profile: runbook entries for alerts) — `runbook.md`; readiness: not ready to start the schedule (QA sign-off, secrets check, rollback rehearsal, deploy, shadow run, start date). Found and fixed while writing it: the scorecard counted shadow-run days (now excluded before the first policy entry), and rank or settle could write a permanent record from the wrong day or too early (now refused)
 - [ ] T061 Observability follow-through: confirm the seven log events are emitted with bounded labels and no values; dashboards and alerts as code remain deferred and recorded in `docs/guardrails-exceptions.md` (observability profile: required tasks scoped per plan Complexity Tracking; OpenTelemetry deferred)
 - [ ] T062 Resolve the constitution gap: run `/speckit-constitution` so `.specify/memory/constitution.md` replaces the unfilled template (still open from spec 002, task T068)
 - [ ] T063 Review the worst-day headroom after the first 20 counted days (plan risk 1): decide whether to keep or change `Policy.stopFraction`, `Policy.positionFraction` or `Policy.slippageBps` through a recorded policy entry
@@ -251,7 +251,8 @@ Task: "T020 notice tests in scripts/lib/evaluationNotice.test.ts"
 - **Done (sixth batch)**: US4 and US5 (T043 to T048). 439 tests in 47 files; type checks, lint and Prettier clean.
 - **Done (seventh batch)**: polish T049 to T054. 450 tests in 49 files; all gates green.
 - **Done (eighth batch)**: T058 review and fixes: fail-closed constant-time auth, request body cap, live regions, audit secret; component and axe test tools added. 475 tests in 54 files; all gates green.
-- **Next**: the remaining guardrail checks (T059 to T064), then the go-live steps (T055 to T057), which need the owner.
+- **Done (ninth batch)**: T059 test plan, T060 runbook. Two defects found while writing the runbook were fixed: shadow-run days were counted by the scorecard; rank and settle could store a record from the wrong day or too early. 485 tests in 54 files; all gates green.
+- **Next**: T061 to T064, then the go-live steps (T055 to T057), then the go-live steps (T055 to T057), which need the owner.
     - **Analysis findings settled in the design documents (2026-11-29)**: F1 (the trade fields now have an `Trade.*` identity and exact citations), P1 (a failed select job also sends the notice), T1 (select now runs at 08:20 IST), I1 (a holiday is recorded as closed), I2 (prices are the first and last 5-minute bars, stated in the spec), I3 (day detail shows costs as first reported and as recomputed), N6 (defaults apply before any policy entry), D1 (Upstox only).
 - **Still open from the analysis**: E1, E2, N1 to N5.
 

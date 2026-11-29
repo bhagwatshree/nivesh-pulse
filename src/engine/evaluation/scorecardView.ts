@@ -75,6 +75,11 @@ export function buildScorecardView(s: Scorecard): ScorecardView {
   if (s.policyChanged) {
     notices.push('The pass mark was changed during the evaluation. See the policy history for when and why.')
   }
+  if (s.shadowDaysExcluded > 0) {
+    notices.push(
+      `${s.shadowDaysExcluded} earlier day${s.shadowDaysExcluded === 1 ? '' : 's'} from the shadow run before the start date ${s.shadowDaysExcluded === 1 ? 'is' : 'are'} not counted.`,
+    )
+  }
   const zeroDays = Object.entries(s.noTradeByReason)
   const noTrades = zeroDays.reduce((sum, [, n]) => sum + n, 0)
   return {

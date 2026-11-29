@@ -7,7 +7,13 @@
 import { indexKeys } from '../../src/data/indexKeys'
 import { nifty50Keys } from '../../src/data/nifty50Keys'
 import { canSelect, selectStock, TOP_CANDIDATES } from '../../src/engine/evaluation/select'
-import { istDateOf, isBeforeOpen, nextTradingWeekday, prevTradingWeekday } from '../../src/engine/evaluation/calendar'
+import {
+  istDateOf,
+  istMinutesOf,
+  isBeforeOpen,
+  nextTradingWeekday,
+  prevTradingWeekday,
+} from '../../src/engine/evaluation/calendar'
 import { policyInForce } from '../../src/engine/evaluation/policy'
 import { buildRanking } from '../../src/engine/evaluation/rank'
 import { settleDay } from '../../src/engine/evaluation/settle'
@@ -53,6 +59,8 @@ export interface RunResult {
 }
 
 const FETCH_CONCURRENCY = 5
+/** 15:30 IST, in minutes since midnight: the session is over from here. */
+const SESSION_CLOSED_MINUTES = 15 * 60 + 30
 
 // ---------------------------------------------------------------------------------------- helpers
 
@@ -159,6 +167,12 @@ const eligibleCount = (ranking: Ranking) => ranking.entries.filter((e) => e.inel
  * carried forward so the next trading day is not lost.
  */
 export async function runRank(deps: RunDeps, basisDate: string = istDateOf(deps.nowMs)): Promise<RunResult> {
+  // The data source only serves the session of the current day, so the ranking can only be built from
+  // today's completed session. Anything else would rank on the wrong day's data and be stored for good.
+  if (basisDate !== istDateOf(deps.nowMs))
+    throw new Error(`Rank uses the session that just ended, so the basis day must be today (${istDateOf(deps.nowMs)}).`)
+  if (istMinutesOf(deps.nowMs) < SESSION_CLOSED_MINUTES)
+    throw new Error('Too early to rank: the session closes at 15:30 IST.')
   const date = nextTradingWeekday(basisDate)
   if (!isBeforeOpen(date, new Date(deps.nowMs).toISOString()))
     throw new Error(`Too late to rank for ${date}: the market has opened.`)
@@ -237,12 +251,20 @@ export async function runSelect(deps: RunDeps, date: string = istDateOf(deps.now
 
 /** After the close: build the day's record from the day's candles and store it. */
 export async function runSettle(deps: RunDeps, date: string = istDateOf(deps.nowMs)): Promise<RunResult> {
+  const today = istDateOf(deps.nowMs)
+  if (date > today) throw new Error(`Cannot settle ${date}: it is in the future.`)
+  // A record is stored once and for good, so never settle on a session that is still running.
+  if (date === today && istMinutesOf(deps.nowMs) < SESSION_CLOSED_MINUTES)
+    throw new Error(`Too early to settle ${date}: the session closes at 15:30 IST.`)
+
   const ledger = parseLedger(await deps.io.loadLedger())
   if (ledger.days.has(date)) return { date, outcome: 'exists' }
 
   const selection = ledger.selections.get(date) ?? null
   const policy = policyInForce(ledger.policy, date)
-  const token = await deps.io.fetchToken()
+  // The data source serves only the current day's session. For an earlier day no candles are read, so a
+  // missed day is recorded honestly as "data unavailable" instead of being valued from another day's prices.
+  const token = date === today ? await deps.io.fetchToken() : null
 
   let indexCandles: Candle[] | null = null
   let stockCandles: Candle[] | null = null

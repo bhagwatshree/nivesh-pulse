@@ -162,3 +162,24 @@ describe('scorecard costs (FR-012)', () => {
     expect(s.provisional).toBe(true)
   })
 })
+
+describe('the evaluation clock (shadow run)', () => {
+  it('counts every record while no policy entry exists, so the shadow run can be watched', () => {
+    const s = buildScorecard({ days: base100().slice(0, 10), policy: [], rateSets: sets })
+    expect(s.tradesCompleted).toBe(10)
+    expect(s.shadowDaysExcluded).toBe(0)
+  })
+
+  it('leaves out records dated before the first policy entry once one exists', () => {
+    // Policy starts on day 6, so days 1 to 5 are the shadow run: day 5 is not counted and day 6 is.
+    const s = card(base100().slice(0, 10), [zeroPolicy({ effectiveFrom: dayN(6) })])
+    expect(s.tradesCompleted).toBe(5)
+    expect(s.shadowDaysExcluded).toBe(5)
+    expect(s.net.amount).toBe(70) // days 6 to 9 gain 20 each (80) and day 10 loses 10
+  })
+
+  it('counts the start date itself', () => {
+    const s = card(base100().slice(0, 3), [zeroPolicy({ effectiveFrom: dayN(3) })])
+    expect(s.tradesCompleted).toBe(1)
+  })
+})
