@@ -1,0 +1,15 @@
+node_modules/
+dist/
+coverage/
+package-lock.json
+**/package-lock.json
+public/
+.specify/
+.claude/
+specs/
+docs/
+*.md
+src/data/growwInstruments.ts
+src/data/indexKeys.ts
+src/data/instrumentKeys.ts
+src/data/nifty50Keys.ts

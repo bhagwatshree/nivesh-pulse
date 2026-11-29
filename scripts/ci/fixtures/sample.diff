@@ -1,0 +1,22 @@
+diff --git a/src/lib/a.ts b/src/lib/a.ts
+index 111..222 100644
+--- a/src/lib/a.ts
++++ b/src/lib/a.ts
+@@ -2,0 +3,2 @@ function x() {
++  added();
++  alsoAdded();
+@@ -10 +12 @@ function y() {
+-  old();
++  replaced();
+diff --git a/README.md b/README.md
+--- a/README.md
++++ b/README.md
+@@ -1 +1,2 @@
++docs line
+diff --git a/src/lib/gone.ts b/src/lib/gone.ts
+deleted file mode 100644
+--- a/src/lib/gone.ts
++++ /dev/null
+@@ -1,2 +0,0 @@
+-x
+-y

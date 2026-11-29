@@ -1,0 +1,14 @@
+# Gitleaks configuration. Extends the default ruleset; only add allowlist entries
+# for test fixtures, and comment each one with why it is not a real credential.
+# A real secret is rotated, never allowlisted. See docs/guardrails-exceptions.md.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixtures and generated output that contain token-shaped strings but no credentials"
+paths = [
+  '''package-lock\.json$''',
+  '''coverage/.*''',
+  '''scripts/ci/fixtures/.*''', # sample lcov/diff for the coverage gate tests
+]
