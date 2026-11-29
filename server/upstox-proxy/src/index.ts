@@ -27,6 +27,7 @@
 // this Worker. See server/upstox-proxy/README.md.
 
 import { TimeoutError, limitedFetch } from '../../../src/lib/http'
+import { handleEvaluationInternal, handleEvaluationReport } from './evaluation'
 import { PAPER_SCHEMAS } from '../../../src/lib/paperSchemas'
 import { UpstreamShapeError, parseBody, parseUpstream, readStored, type IssueSummary } from '../../../src/lib/validate'
 import {
@@ -480,6 +481,12 @@ async function route(request: Request, env: Env, cors: HeadersInit): Promise<Res
   }
   if (url.pathname === '/internal/screener' && request.method === 'POST') {
     return handleInternalPublishScreener(request, env, cors)
+  }
+  if (url.pathname.startsWith('/internal/evaluation/')) {
+    return handleEvaluationInternal(request, url, env, cors)
+  }
+  if (url.pathname === '/evaluation/report' && request.method === 'GET') {
+    return handleEvaluationReport(env, cors)
   }
   if (url.pathname.startsWith('/internal/paper/')) {
     return handleInternalPaper(request, url, env, cors)

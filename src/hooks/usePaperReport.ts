@@ -54,7 +54,7 @@ export function usePaperReport() {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load the track record.')
       }
     }
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true

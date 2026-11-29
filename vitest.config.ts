@@ -17,7 +17,13 @@ export default defineConfig({
       // docs/guardrails-exceptions.md); the changed-code gate applies to the
       // logic layers below.
       include: ['src/engine/**', 'src/data/**', 'src/lib/**', 'scripts/**', 'server/upstox-proxy/src/**'],
-      exclude: ['**/*.test.ts', '**/__fixtures__/**', 'scripts/**/*.mjs', 'scripts/gen-icons.mjs'],
+      exclude: [
+        '**/*.test.ts',
+        '**/__fixtures__/**',
+        'scripts/**/fixtures/**',
+        'scripts/**/*.mjs',
+        'scripts/gen-icons.mjs',
+      ],
     },
   },
 })

@@ -16,6 +16,9 @@ import { PROXY_URL, loadPaper, savePaper, type DayRecord } from './lib/paperStor
 import { limitedFetch } from '../src/lib/http'
 import { parseUpstream } from '../src/lib/validate'
 import { InternalTokenResponseSchema } from './lib/schemas'
+import { evaluationSectionOrFallback } from './lib/evaluationReport'
+import { logEvaluation } from './lib/evaluationLog'
+import { loadLedger as loadEvaluationLedger } from './lib/evaluationStore'
 
 // Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
 const proxyFetch = limitedFetch('proxy', 10000)
@@ -198,6 +201,10 @@ async function main() {
       }</p>`
     : ''
 
+  // The six-month evaluation (spec 003) is appended after the existing sections; if it cannot be loaded
+  // the report still goes out with a one-line notice.
+  const evaluationHtml = await evaluationSectionOrFallback(() => loadEvaluationLedger(SECRET!), today, logEvaluation)
+
   const html = `<div style="font-family:Arial,sans-serif;max-width:680px;color:#111">
   <h2>NiveshPulse paper-trading report — ${today}</h2>
   <p style="color:#555">Mock trades only; no real orders. Fills at next-bar open, stop assumed first if a bar touches both, all costs deducted. Required net per trade: <b>${(NET_TARGET_PCT * 100).toFixed(2)}%</b> of the money bought.</p>
@@ -222,6 +229,7 @@ async function main() {
       : ''
   }
   ${extraNotes.length ? `<h3>Notices</h3><ul style="font-size:13px">${extraNotes.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}
+  ${evaluationHtml}
   <p style="color:#888;font-size:12px">Cost rates are estimates (Rs20-or-0.1% brokerage; current STT/GST/stamp/exchange/SEBI) — check against your broker's contract note. Key ratios (P/E, ROE vs sector) are used only as a veto on clearly weak names. Not investment advice.</p>
   </div>`
 

@@ -1,10 +1,20 @@
 import { ESLint } from 'eslint'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// Starting ESLint with every plugin is slow, and slower still under coverage instrumentation.
+vi.setConfig({ testTimeout: 30_000 })
 
 // Proves the guardrail lint rules actually fire (spec 002 US4 acceptance 2-3, SC-003)
 // by linting snippets against the repo's real ESLint config.
 
-const eslint = new ESLint()
+// Snippets are not real files in the TypeScript projects, so the type-aware parser
+// (needed only by no-floating-promises) is switched off for them.
+const eslint = new ESLint({
+  overrideConfig: {
+    languageOptions: { parserOptions: { project: false } },
+    rules: { '@typescript-eslint/no-floating-promises': 'off' },
+  },
+})
 
 async function ruleIds(code: string, filePath: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath })

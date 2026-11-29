@@ -38,6 +38,8 @@ done from this repo alone:
 
 Checks, formatting and how to request an exception: see [docs/GUARDRAILS.md](docs/GUARDRAILS.md).
 
+The six-month paper evaluation (one stock a day, pass mark, how to run and read it): see [docs/EVALUATION.md](docs/EVALUATION.md).
+
 ```bash
 npm install
 npm run dev

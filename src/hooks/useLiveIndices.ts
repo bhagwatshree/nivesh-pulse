@@ -103,7 +103,7 @@ export function useLiveIndices(upstoxToken: string | null, growwToken: string | 
         if (!cancelled) setLoading(false)
       }
     }
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true
@@ -132,7 +132,7 @@ export function useLiveIndices(upstoxToken: string | null, growwToken: string | 
         if (!cancelled) setLoading(false)
       }
     }
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true

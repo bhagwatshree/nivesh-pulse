@@ -43,6 +43,20 @@ export default tseslint.config(
     },
   },
   {
+    // Every promise must be awaited, returned or explicitly voided
+    // (typescript-javascript.md). Needs type information, so point the parser at the
+    // three TypeScript projects. Test files are not in those projects and are skipped.
+    files: ['src/**/*.{ts,tsx}', 'scripts/**/*.ts', 'server/upstox-proxy/src/**/*.ts'],
+    ignores: ['**/*.test.ts', 'scripts/ci/**'],
+    languageOptions: {
+      parserOptions: {
+        project: ['./tsconfig.app.json', './tsconfig.scripts.json', './server/upstox-proxy/tsconfig.json'],
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
+  },
+  {
     // Accessibility (WCAG 2.2 AA target, cross-cutting/accessibility.md): lint the UI.
     files: ['**/*.tsx'],
     ...jsxA11y.flatConfigs.recommended,

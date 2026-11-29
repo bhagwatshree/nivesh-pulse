@@ -4088,3 +4088,85 @@ h3 {
   color: var(--exit);
   font-weight: 700;
 }
+
+.eval-layout {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) 1fr;
+  gap: 16px;
+}
+.eval-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 520px;
+  overflow-y: auto;
+}
+.eval-day {
+  display: grid;
+  width: 100%;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid #e8ece9;
+  background: #fff;
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+.eval-day[aria-pressed='true'] {
+  border-color: #1c2c3e;
+  border-width: 2px;
+  font-weight: 700;
+}
+.eval-day:focus-visible {
+  outline: 3px solid #1c2c3e;
+  outline-offset: 2px;
+}
+.eval-note {
+  color: #5b6672;
+  font-size: 10px;
+}
+.eval-table {
+  width: 100%;
+  margin: 10px 0;
+  border-collapse: collapse;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+.eval-table caption {
+  padding: 4px 0;
+  text-align: left;
+  font-weight: 700;
+}
+.eval-table th,
+.eval-table td {
+  padding: 4px 8px;
+  border-top: 1px solid #eef1ef;
+  text-align: left;
+}
+@media (max-width: 720px) {
+  .eval-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.eval-scorecard {
+  margin-bottom: 16px;
+}
+.eval-notice {
+  margin: 6px 0;
+  padding: 6px 10px;
+  border-left: 4px solid #1c2c3e;
+  background: #f4f6f5;
+  font-size: 10.5px;
+}

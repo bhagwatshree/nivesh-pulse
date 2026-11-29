@@ -19,7 +19,13 @@
     "coverage:changed": "tsx scripts/ci/changed-coverage.ts",
     "screener:scan": "tsx scripts/run-screener-scan.ts",
     "report:daily": "tsx scripts/send-daily-report.ts",
-    "token:check": "tsx scripts/check-token.ts"
+    "token:check": "tsx scripts/check-token.ts",
+    "eval:rank": "tsx scripts/run-evaluation.ts rank",
+    "eval:select": "tsx scripts/run-evaluation.ts select",
+    "eval:settle": "tsx scripts/run-evaluation.ts settle",
+    "eval:audit": "tsx scripts/run-evaluation.ts audit",
+    "eval:policy": "tsx scripts/run-evaluation.ts policy",
+    "eval:notice": "tsx scripts/run-evaluation.ts notice"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.8",

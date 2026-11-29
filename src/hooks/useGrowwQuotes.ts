@@ -74,7 +74,7 @@ export function useGrowwQuotes(accessToken: string | null, symbols: string[]): L
       }
     }
 
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true

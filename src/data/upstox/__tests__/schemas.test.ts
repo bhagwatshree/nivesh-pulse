@@ -59,6 +59,16 @@ describe('Upstox quote response boundary', () => {
     expect(mapQuoteResponse(extra)[0]).toMatchObject({ key: 'NSE_EQ:RELIANCE', lastPrice: 1400, symbol: 'RELIANCE' })
   })
 
+  it('does not reject a quote whose optional volume/timestamp come back as strings (live data must keep working)', () => {
+    const payload = {
+      data: { 'NSE_EQ:TCS': { last_price: 3500, volume: '1200', timestamp: '2026-09-16T10:15:00+05:30' } },
+    }
+    const [quote] = mapQuoteResponse(payload)
+    expect(quote?.lastPrice).toBe(3500)
+    expect(quote?.volume).toBeUndefined()
+    expect(quote?.timestampMs).toBeUndefined()
+  })
+
   it('rejects wrong types and missing data', () => {
     expect(() => mapQuoteResponse({ status: 'success', data: { X: { last_price: '5' } } })).toThrow(
       UpstoxResponseShapeError,

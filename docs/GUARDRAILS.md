@@ -1,7 +1,8 @@
 # Guardrails: running the checks locally
 
 Spec and design: `specs/002-guardrails-baseline/`. Every pull request to `main` runs
-these checks in CI; run the same commands locally first.
+these checks in CI; run the same commands locally first. The paper evaluation
+(spec 003) has its own guide: [EVALUATION.md](EVALUATION.md).
 
 ## Setup
 

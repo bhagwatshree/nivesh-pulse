@@ -86,7 +86,7 @@ export function useScreener(): UseScreenerResult {
       }
     }
 
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true

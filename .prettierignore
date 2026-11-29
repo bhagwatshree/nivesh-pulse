@@ -13,3 +13,4 @@ src/data/growwInstruments.ts
 src/data/indexKeys.ts
 src/data/instrumentKeys.ts
 src/data/nifty50Keys.ts
+scripts/fixtures/
