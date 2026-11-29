@@ -1,0 +1,78 @@
+schema_version: "1.0"
+workflow:
+  id: "org-automation"
+  name: "Org Automation Delivery"
+  version: "1.0.0"
+  author: "org-speckit"
+  description: "CI/CD, test or infrastructure automation: specify, plan, design gate, tasks, implement, review, ops gate"
+
+# Gates: leave a *_verdict input empty to be asked (or paused) at that gate.
+# To make a gate a non-blocking checklist for every run, set its default to "approve".
+requires:
+  speckit_version: ">=1.4.0"
+
+inputs:
+  request:
+    type: string
+    required: true
+    prompt: "Describe the automation (what is automated, for whom, success measure)"
+  integration:
+    type: string
+    default: "auto"
+  design_verdict:
+    type: string
+    default: ""
+  ops_verdict:
+    type: string
+    default: ""
+
+steps:
+  - id: specify
+    command: speckit.specify
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "Work type: automation. {{ inputs.request }}"
+
+  - id: plan
+    command: speckit.plan
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "{{ inputs.request }}"
+
+  - id: design-gate
+    type: gate
+    verdict_input: design_verdict
+    message: "DESIGN GATE: review plan.md (tooling, secrets handling, permissions, rollback of the automation)."
+    options: [approve, reject]
+    on_reject: abort
+
+  - id: tasks
+    command: speckit.tasks
+    integration: "{{ inputs.integration }}"
+    input:
+      args: ""
+
+  - id: implement
+    command: speckit.implement
+    integration: "{{ inputs.integration }}"
+    input:
+      args: ""
+
+  - id: review
+    command: speckit.guardrails.review
+    integration: "{{ inputs.integration }}"
+    input:
+      args: ""
+
+  - id: runbook
+    command: speckit.guardrails.runbook
+    integration: "{{ inputs.integration }}"
+    input:
+      args: ""
+
+  - id: ops-gate
+    type: gate
+    verdict_input: ops_verdict
+    message: "OPS GATE: review review.md and runbook.md before enabling the automation."
+    options: [approve, reject]
+    on_reject: abort

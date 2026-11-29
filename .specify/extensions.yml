@@ -1,0 +1,24 @@
+installed:
+- assess
+- guardrails
+settings:
+  auto_execute_hooks: true
+hooks:
+  after_implement:
+  - extension: guardrails
+    command: speckit.guardrails.review
+    enabled: true
+    optional: true
+    priority: 10
+    prompt: Run the guardrails review on this feature's changes?
+    description: Checks code against coding standards and enabled profiles
+    condition: null
+  after_tasks:
+  - extension: guardrails
+    command: speckit.guardrails.testplan
+    enabled: true
+    optional: true
+    priority: 10
+    prompt: Generate the QA test plan from the spec and tasks now?
+    description: Lets QA start test design in parallel with development
+    condition: null

@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0",
+  "workflows": {
+    "speckit": {
+      "name": "Full SDD Cycle",
+      "version": "1.0.2",
+      "description": "Runs specify \u2192 plan \u2192 tasks \u2192 implement with review gates",
+      "source": "bundled",
+      "installed_at": "2026-11-29T08:12:05.754850+00:00",
+      "updated_at": "2026-11-29T08:12:05.754866+00:00"
+    },
+    "org-feature": {
+      "name": "Org Feature Delivery",
+      "version": "1.0.0",
+      "description": "specify, product gate, clarify, plan, design/security/privacy gate, tasks, analyze, implement, converge, review, QA gate, runbook, ops gate",
+      "source": "D:\\SpecKit\\org-speckit\\workflows\\org-feature",
+      "installed_at": "2026-11-29T08:12:14.885448+00:00",
+      "updated_at": "2026-11-29T09:27:26.396220+00:00"
+    },
+    "org-automation": {
+      "name": "Org Automation Delivery",
+      "version": "1.0.0",
+      "description": "CI/CD, test or infrastructure automation: specify, plan, design gate, tasks, implement, review, ops gate",
+      "source": "D:\\SpecKit\\org-speckit\\workflows\\org-automation",
+      "installed_at": "2026-11-29T08:12:16.177037+00:00",
+      "updated_at": "2026-11-29T09:27:27.768182+00:00"
+    },
+    "org-poc": {
+      "name": "Org POC / Tool Evaluation",
+      "version": "1.0.0",
+      "description": "assess intake, research, define, shape, POC plan and scorecard, decision gate; a go hands off to migration or feature",
+      "source": "D:\\SpecKit\\org-speckit\\workflows\\org-poc",
+      "installed_at": "2026-11-29T08:12:17.522489+00:00",
+      "updated_at": "2026-11-29T09:27:29.249811+00:00"
+    },
+    "org-migration": {
+      "name": "Org Migration",
+      "version": "1.0.0",
+      "description": "migration intake (inventory, parity, cutover), migration gate, specify, plan, design gate, tasks, implement, review, parallel-run gate, runbook, cutover gate",
+      "source": "D:\\SpecKit\\org-speckit\\workflows\\org-migration",
+      "installed_at": "2026-11-29T08:12:18.943165+00:00",
+      "updated_at": "2026-11-29T09:27:30.493548+00:00"
+    }
+  }
+}

@@ -1,0 +1,63 @@
+schema_version: "1.0"
+
+extension:
+  id: "guardrails"
+  name: "Org Guardrails"
+  version: "1.0.0"
+  description: "Coding standards with company-first fallback, cross-cutting security/testing/API standards, optional profiles, and QA, Ops, migration and POC commands."
+  category: "process"
+  effect: "read-write"
+  author: "org-speckit"
+  license: "MIT"
+
+requires:
+  speckit_version: ">=1.4.0"
+
+provides:
+  commands:
+    - name: "speckit.guardrails.setup"
+      file: "commands/setup.md"
+      description: "Detect stack, fill guardrails-config.yml, prepare standards folders"
+    - name: "speckit.guardrails.standards"
+      file: "commands/standards.md"
+      description: "Show effective coding standards and profiles, their sources and enforcing tools"
+    - name: "speckit.guardrails.review"
+      file: "commands/review.md"
+      description: "Review the feature's changes against standards and profiles; writes review.md"
+    - name: "speckit.guardrails.testplan"
+      file: "commands/testplan.md"
+      description: "Generate or update the QA test plan with traceability"
+    - name: "speckit.guardrails.runbook"
+      file: "commands/runbook.md"
+      description: "Generate the ops runbook and release readiness checklist"
+    - name: "speckit.guardrails.migration"
+      file: "commands/migration.md"
+      description: "Migration intake: inventory, parity, parallel run, cutover, rollback"
+    - name: "speckit.guardrails.poc"
+      file: "commands/poc.md"
+      description: "POC / tool evaluation plan with weighted scorecard"
+
+  config:
+    - name: "guardrails-config.yml"
+      template: "guardrails-config.template.yml"
+      description: "Languages, company standards location, profiles, quality bars, gates"
+      required: true
+
+hooks:
+  after_implement:
+    command: "speckit.guardrails.review"
+    optional: true
+    prompt: "Run the guardrails review on this feature's changes?"
+    description: "Checks code against coding standards and enabled profiles"
+  after_tasks:
+    command: "speckit.guardrails.testplan"
+    optional: true
+    prompt: "Generate the QA test plan from the spec and tasks now?"
+    description: "Lets QA start test design in parallel with development"
+
+tags:
+  - "guardrails"
+  - "standards"
+  - "compliance"
+  - "qa"
+  - "ops"

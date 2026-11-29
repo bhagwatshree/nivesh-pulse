@@ -1,0 +1,87 @@
+# Guardrails configuration for this project.
+# Installed at: .specify/extensions/guardrails/guardrails-config.yml
+# Run /speckit-guardrails-setup (or /speckit.guardrails.setup) to fill this in from your repo.
+# Every key has a safe default, so the file works out of the box.
+
+project:
+  name: "InvestMentApp (Nivesh Pulse)"       # detected from package name and proxy
+  type: "mixed"            # React web app + Cloudflare Worker proxy + GitHub Actions scripts
+
+# Languages and frameworks in this repo. Drives which coding standards load.
+# Allowed keys match files in standards/languages/ :
+#   java, kotlin, typescript-javascript, node, react, react-native, swift,
+#   python, go, csharp, sql, terraform-iac, shell, dockerfile
+languages: [typescript-javascript, node, react]
+
+# Where each language's standard comes from. For every language the agent uses
+# the FIRST source that exists:
+#   1. .specify/standards/project/<language>.md   (this repo's tweaks)
+#   2. company standard (see `company` below)
+#   3. built-in default baseline shipped with this extension
+company:
+  # Folder (relative to repo root or absolute) or URL holding <language>.md files.
+  # Leave empty to use .specify/standards/company/
+  standards_dir: ""
+  # extend  = company file is applied ON TOP of the built-in default (recommended)
+  # replace = company file fully replaces the built-in default
+  mode: extend
+  # Per-language override of the mode or the source, e.g.:
+  # overrides:
+  #   java: { source: "https://wiki.example.com/java-standard", mode: replace }
+  overrides: {}
+
+# Optional profiles. Turn on only what applies; each adds rules to the
+# constitution, spec, plan, tasks and review.
+profiles:
+  cloud-aws: false
+  cloud-generic: false     # Azure / GCP / on-prem Kubernetes
+  mobile: false            # React Native, iOS, Android
+  pii-gdpr: false          # any personal data (names, emails, phone numbers, device IDs, IPs)
+  identity: false          # authentication, authorization, sessions, tokens
+  sdk: false               # you publish a library/SDK other teams or customers consume
+  observability: true      # recommended for every service
+
+# Options inside profiles
+identity:
+  header_enrichment: false # carrier/proxy injects identity headers (e.g. MSISDN) on the request path
+  redirect_flows: true     # OAuth/OIDC or other multi-hop redirects
+
+privacy:
+  regimes: [gdpr]          # gdpr | uk-gdpr | ccpa-cpra | dpdp-india | lgpd | pipeda
+  data_residency: ""       # e.g. "EU only"
+
+observability:
+  backend: ""              # e.g. dynatrace | grafana | datadog | cloudwatch | new-relic
+  instrumentation: opentelemetry
+
+# Quality bars. Adjust per project.
+quality:
+  coverage_changed_code: 80   # % line coverage required on new/changed code
+  max_function_lines: 60      # guidance, not a hard rule
+  dependency_max_severity: high   # fail CI on vulnerabilities at or above this
+  accessibility: "WCAG 2.2 AA"
+
+# How strictly guardrails are applied.
+#   strict   = violations block the next step (Constitution Check fails, analyze reports CRITICAL)
+#   advisory = violations are reported as warnings and tracked in Complexity Tracking
+enforcement: strict
+
+# Sign-off gates used by the org-* workflows and listed in each plan.
+# block = workflow pauses until someone approves; checklist = recorded, not blocking; off = skipped
+gates:
+  product: block           # after spec
+  design_security_privacy: block   # after plan
+  qa: block                # after implementation
+  ops: block               # before release
+
+# Who signs each gate (names, roles or team handles). Used in generated docs.
+owners:
+  product: "Product Owner"
+  design_security_privacy: "Tech Lead + Security/Privacy"
+  qa: "QA Lead"
+  ops: "SRE / DevOps"
+
+# Where tickets live (used only for references in generated docs).
+tracker:
+  system: ""               # jira | github | azure-boards | linear
+  project_key: ""

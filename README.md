@@ -36,6 +36,8 @@ done from this repo alone:
 
 ## Run locally
 
+Checks, formatting and how to request an exception: see [docs/GUARDRAILS.md](docs/GUARDRAILS.md).
+
 ```bash
 npm install
 npm run dev
