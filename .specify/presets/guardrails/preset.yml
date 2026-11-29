@@ -1,0 +1,81 @@
+schema_version: "1.0"
+
+preset:
+  id: "guardrails"
+  name: "Org Guardrails"
+  version: "1.0.0"
+  description: "Adds coding standards (company first, public baseline fallback), security, testing, privacy, identity, cloud, mobile, SDK and observability guardrails to the core Spec Kit templates and commands."
+  author: "org-speckit"
+  license: "MIT"
+
+requires:
+  speckit_version: ">=1.4.0"
+  extensions:
+    - id: "guardrails"
+      version: ">=1.0.0,<2"
+
+provides:
+  templates:
+    # Constitution is replaced (core one is a blank placeholder template)
+    - type: "template"
+      name: "constitution-template"
+      file: "templates/constitution-template.md"
+      description: "Constitution with guardrails principles, gates and governance"
+      strategy: "replace"
+
+    # Spec, plan and tasks keep the core content; guardrails sections are appended
+    - type: "template"
+      name: "spec-template"
+      file: "templates/spec-addendum.md"
+      description: "Work type, NFRs and profile requirement sections"
+      strategy: "append"
+    - type: "template"
+      name: "plan-template"
+      file: "templates/plan-addendum.md"
+      description: "Guardrails applied, profile design, gates, rollout"
+      strategy: "append"
+    - type: "template"
+      name: "tasks-template"
+      file: "templates/tasks-addendum.md"
+      description: "Rules for generating guardrail tasks"
+      strategy: "append"
+
+    # Core commands keep their behaviour; guardrails instructions run first
+    - type: "command"
+      name: "speckit.constitution"
+      file: "commands/speckit.constitution.md"
+      strategy: "prepend"
+    - type: "command"
+      name: "speckit.specify"
+      file: "commands/speckit.specify.md"
+      strategy: "prepend"
+    - type: "command"
+      name: "speckit.clarify"
+      file: "commands/speckit.clarify.md"
+      strategy: "prepend"
+    - type: "command"
+      name: "speckit.plan"
+      file: "commands/speckit.plan.md"
+      strategy: "prepend"
+    - type: "command"
+      name: "speckit.tasks"
+      file: "commands/speckit.tasks.md"
+      strategy: "prepend"
+    - type: "command"
+      name: "speckit.analyze"
+      file: "commands/speckit.analyze.md"
+      strategy: "prepend"
+    - type: "command"
+      name: "speckit.implement"
+      file: "commands/speckit.implement.md"
+      strategy: "prepend"
+    - type: "command"
+      name: "speckit.converge"
+      file: "commands/speckit.converge.md"
+      strategy: "prepend"
+
+tags:
+  - "guardrails"
+  - "compliance"
+  - "standards"
+  - "security"

@@ -1,0 +1,38 @@
+name: Evaluation - rank for the next trading day
+
+# 16:10 IST = 10:40 UTC, after the 15:30 close and after the daily report (about 15:47 IST).
+# Ranks the Nifty 50 from the session that just ended, for the next trading day (spec 003).
+# GitHub drops or delays round-minute crons, so the minute is off-round (see screener-scan.yml).
+on:
+  schedule:
+    - cron: '40 10 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Leave empty. Must be today if given, and only after 15:30 IST: an earlier day or an early run is refused.'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evaluation-rank
+  cancel-in-progress: false
+
+jobs:
+  rank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The date goes through an environment variable, never straight into the command line.
+      - run: |
+          npm run eval:rank -- ${DATE_ARG:+--date "$DATE_ARG"}
+        env:
+          DATE_ARG: ${{ inputs.date }}
+          SCAN_SHARED_SECRET: ${{ secrets.SCAN_SHARED_SECRET }}

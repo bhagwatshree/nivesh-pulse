@@ -31,9 +31,7 @@ describe('parseAuthCallback', () => {
   })
 
   it('throws AuthCallbackError when Upstox reports an error instead of a code', () => {
-    expect(() => parseAuthCallback('?error=access_denied&error_description=User+declined')).toThrow(
-      AuthCallbackError,
-    )
+    expect(() => parseAuthCallback('?error=access_denied&error_description=User+declined')).toThrow(AuthCallbackError)
   })
 })
 

@@ -55,7 +55,7 @@ export function useLiveCandlesForSymbols(accessToken: string | null, symbols: st
       setLoading(false)
     }
 
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true

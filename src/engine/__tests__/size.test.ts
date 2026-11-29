@@ -19,9 +19,7 @@ describe('allocate', () => {
   })
 
   it('reports a POSITION_CAP breach with the dropped symbols when more than 3 BUY setups are eligible', () => {
-    const lowestBuyScore = Math.min(
-      ...signals.filter((s) => s.action === 'BUY').map((s) => s.score),
-    )
+    const lowestBuyScore = Math.min(...signals.filter((s) => s.action === 'BUY').map((s) => s.score))
     const extraBuy = {
       ...signals[0],
       symbol: 'EXTRA1',

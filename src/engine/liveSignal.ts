@@ -11,7 +11,13 @@ import type {
   StockSignal,
 } from '../types'
 import { DEFAULT_POLICY, type RiskPolicy } from './policy'
-import { computeATR, computeTechnicalScore, TECHNICAL_BUY_THRESHOLD, TECHNICAL_SCORE_MAX, type TechnicalScore } from './technicals'
+import {
+  computeATR,
+  computeTechnicalScore,
+  TECHNICAL_BUY_THRESHOLD,
+  TECHNICAL_SCORE_MAX,
+  type TechnicalScore,
+} from './technicals'
 
 // This module replaces src/data/market.ts's hardcoded fixture signals with
 // numbers derived from real candles (via computeTechnicalScore/computeATR)
@@ -76,7 +82,8 @@ function buildFactors(technical: TechnicalScore): SignalFactor[] {
 
 function buildThesis(technical: TechnicalScore): string {
   const trendState = technical.emaFast > technical.emaSlow ? 'EMA9 is above EMA21' : 'EMA9 is below EMA21'
-  const vwapState = technical.lastClose >= technical.vwap ? 'price is at/above session VWAP' : 'price is below session VWAP'
+  const vwapState =
+    technical.lastClose >= technical.vwap ? 'price is at/above session VWAP' : 'price is below session VWAP'
   return `${trendState} and ${vwapState}. RSI(14) is ${technical.rsi.toFixed(1)}; volume is ${technical.volumeZScore.toFixed(2)} standard deviations from its recent baseline.`
 }
 
@@ -179,7 +186,8 @@ export function buildLiveSignal({
     // No real ATR yet (too few candles this session/scan) — nothing to
     // size a stop against, so this can only ever be a WATCH, never a BUY.
     const action: SignalAction = hasStop && technical.total >= TECHNICAL_BUY_THRESHOLD ? 'BUY' : 'WATCH'
-    const weight = action === 'BUY' ? Math.round((technical.total / technical.maxTotal) * (DEFAULT_POLICY.maxPositionPct * 100)) : 0
+    const weight =
+      action === 'BUY' ? Math.round((technical.total / technical.maxTotal) * (DEFAULT_POLICY.maxPositionPct * 100)) : 0
     // Real day-over-day change % when the screener published one (candles
     // alone don't carry yesterday's close). When live and a personal
     // broker session is connected, mergeSignals.ts overlays a fresher
@@ -357,7 +365,9 @@ export function buildLiveDecisionProfile(
         label: 'VWAP reclaimed',
         passed: technical.lastClose >= technical.vwap,
         detail:
-          technical.lastClose >= technical.vwap ? 'Price is at or above session VWAP.' : 'Price remains below session VWAP.',
+          technical.lastClose >= technical.vwap
+            ? 'Price is at or above session VWAP.'
+            : 'Price remains below session VWAP.',
       },
       {
         label: 'RSI not overbought',

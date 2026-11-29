@@ -1,0 +1,30 @@
+{
+  "status": "success",
+  "data": {
+    "NSE_EQ|INE467B01029": [
+      {
+        "heading": "TCS faces SEBI probe over disclosures",
+        "summary": "Synthetic headline for tests.",
+        "article_link": "https://example.test/a",
+        "published_time": 1796167800000
+      }
+    ],
+    "NSE_EQ|INE009A01021": [
+      {
+        "heading": "Infosys wins large multi-year contract",
+        "summary": "Synthetic headline for tests.",
+        "article_link": "https://example.test/b",
+        "published_time": 1796160600000,
+        "extra_field_from_a_later_api_version": true
+      }
+    ],
+    "NSE_EQ|INE002A01018": [
+      {
+        "heading": "Reliance faces penalty order",
+        "summary": "Older than 24 hours, so not a current veto.",
+        "article_link": "https://example.test/c",
+        "published_time": 1796034600000
+      }
+    ]
+  }
+}

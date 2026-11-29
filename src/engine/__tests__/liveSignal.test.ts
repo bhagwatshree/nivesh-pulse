@@ -65,7 +65,7 @@ describe('buildLiveSignal', () => {
     expect(signal!.action).toBe(technical.total >= TECHNICAL_BUY_THRESHOLD ? 'BUY' : 'WATCH')
   })
 
-  it('gates a real BUY off the screener\'s published technicals alone, with no live candles at all', () => {
+  it("gates a real BUY off the screener's published technicals alone, with no live candles at all", () => {
     // A fully-populated ScreenerPick (as scripts/run-screener-scan.ts now
     // publishes) — no personal broker session required to get a real,
     // gated BUY signal; the scheduled scan's own numbers are enough.
@@ -98,10 +98,15 @@ describe('buildLiveSignal', () => {
     expect(signal!.candles).toEqual([]) // no chart data — coarse published numbers only, not raw candles
   })
 
-  it('falls back to the screener\'s published numbers, capped at WATCH, when there are too few live candles', () => {
+  it("falls back to the screener's published numbers, capped at WATCH, when there are too few live candles", () => {
     const tooFewCandles = [candle(100, 101, 99, 100, 10_000), candle(100, 101, 99, 101, 10_000)]
 
-    const signal = buildLiveSignal({ symbol: 'TESTCO', name: 'Test Co Ltd.', candles: tooFewCandles, fallback: fallbackPick })
+    const signal = buildLiveSignal({
+      symbol: 'TESTCO',
+      name: 'Test Co Ltd.',
+      candles: tooFewCandles,
+      fallback: fallbackPick,
+    })
 
     expect(signal).not.toBeNull()
     // fallbackPick has none of the extended fields (trendVwap, atr, etc.) —
@@ -185,7 +190,14 @@ describe('buildLiveDecisionProfile', () => {
     const profile = buildLiveDecisionProfile(
       null,
       [{ name: 'Dividend', expiryDate: '2026-09-20', amount: 5, ratio: null }],
-      [{ heading: 'Company wins large order', summary: 'Summary', articleLink: 'https://example.com/a', publishedAtMs: 1 }],
+      [
+        {
+          heading: 'Company wins large order',
+          summary: 'Summary',
+          articleLink: 'https://example.com/a',
+          publishedAtMs: 1,
+        },
+      ],
     )
     expect(profile.newsEvents?.corporateActions).toHaveLength(1)
     expect(profile.newsEvents?.news).toHaveLength(1)

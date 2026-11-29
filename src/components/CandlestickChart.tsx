@@ -146,32 +146,31 @@ export default function CandlestickChart({ candles, symbol, positive }: Candlest
 
         {hovered !== null && (
           <g className="crosshair">
-            <line
-              x1={chart.x(hovered)}
-              x2={chart.x(hovered)}
-              y1={PAD.top}
-              y2={HEIGHT - PAD.bottom}
-            />
+            <line x1={chart.x(hovered)} x2={chart.x(hovered)} y1={PAD.top} y2={HEIGHT - PAD.bottom} />
             <circle cx={chart.x(hovered)} cy={chart.y(candle.close)} r="4.5" />
           </g>
         )}
       </svg>
 
       <div className="chart-key">
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose: keyboard users must be able to focus the term to reveal its tooltip (WCAG 1.4.13); see docs/guardrails-exceptions.md */}
         <span className="term-tooltip" tabIndex={0}>
           <i className="key-line key-ema" aria-hidden="true" /> EMA 5
           <span className="term-tooltip-bubble" role="tooltip">
-            A 5-period EMA plotted on this chart for a fast, reactive trend line — illustrative only; the scoring
-            model itself compares EMA9 vs EMA21, not this line.
+            A 5-period EMA plotted on this chart for a fast, reactive trend line — illustrative only; the scoring model
+            itself compares EMA9 vs EMA21, not this line.
           </span>
         </span>
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose: keyboard users must be able to focus the term to reveal its tooltip (WCAG 1.4.13); see docs/guardrails-exceptions.md */}
         <span className="term-tooltip" tabIndex={0}>
           <i className="key-line key-vwap" aria-hidden="true" /> VWAP
           <span className="term-tooltip-bubble" role="tooltip">
             Volume-Weighted Average Price — today's average traded price, weighted by volume.
           </span>
         </span>
-        <span className="demo-chart-label" aria-hidden="true">Illustrative replay</span>
+        <span className="demo-chart-label" aria-hidden="true">
+          Illustrative replay
+        </span>
       </div>
     </div>
   )

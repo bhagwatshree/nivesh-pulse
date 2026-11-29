@@ -1,18 +1,12 @@
 import type { Candle } from '../../types'
 import type { QuoteSnapshot } from '../upstox/mappers'
+import { GrowwCandleResponseSchema, GrowwQuoteResponseSchema } from './schemas'
 
 export class GrowwResponseShapeError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'GrowwResponseShapeError'
   }
-}
-
-interface RawGrowwQuoteResponse {
-  status?: string
-  last_price?: number
-  ohlc?: { open?: number; high?: number; low?: number; close?: number }
-  volume?: number
 }
 
 /**
@@ -23,10 +17,12 @@ interface RawGrowwQuoteResponse {
  * providers can feed the same mergeLiveQuotes overlay.
  */
 export function mapGrowwQuoteResponse(response: unknown, symbol: string): QuoteSnapshot {
-  const parsed = response as RawGrowwQuoteResponse
-  if (typeof parsed?.last_price !== 'number') {
-    throw new GrowwResponseShapeError(`Unexpected Groww quote response shape (status: ${String(parsed?.status)})`)
+  const checked = GrowwQuoteResponseSchema.safeParse(response)
+  if (!checked.success) {
+    const status = (response as { status?: unknown } | null)?.status
+    throw new GrowwResponseShapeError(`Unexpected Groww quote response shape (status: ${String(status)})`)
   }
+  const parsed = checked.data
   return {
     key: symbol,
     symbol,
@@ -40,11 +36,6 @@ export function mapGrowwQuoteResponse(response: unknown, symbol: string): QuoteS
     close: parsed.ohlc?.close,
     volume: parsed.volume,
   }
-}
-
-interface RawGrowwCandleResponse {
-  status?: string
-  payload?: { candles?: unknown[] }
 }
 
 function parseGrowwTimestamp(raw: unknown): number {
@@ -71,15 +62,14 @@ function parseGrowwTimestamp(raw: unknown): number {
  * response order, same reasoning as the Upstox mapper.
  */
 export function mapGrowwCandleResponse(response: unknown): Candle[] {
-  const parsed = response as RawGrowwCandleResponse
-  const candles = parsed?.payload?.candles
-  if (!Array.isArray(candles)) {
-    throw new GrowwResponseShapeError(`Unexpected Groww candle response shape (status: ${String(parsed?.status)})`)
+  const checked = GrowwCandleResponseSchema.safeParse(response)
+  if (!checked.success) {
+    const status = (response as { status?: unknown } | null)?.status
+    throw new GrowwResponseShapeError(`Unexpected Groww candle response shape (status: ${String(status)})`)
   }
 
-  return candles
-    .map((raw) => {
-      const [timestamp, open, high, low, close, volume] = raw as [unknown, number, number, number, number, number]
+  return checked.data.payload.candles
+    .map(([timestamp, open, high, low, close, volume]) => {
       const sortKey = parseGrowwTimestamp(timestamp)
       return {
         sortKey,
@@ -94,7 +84,7 @@ export function mapGrowwCandleResponse(response: unknown): Candle[] {
           high,
           low,
           close,
-          volume,
+          volume: volume ?? 0,
         } satisfies Candle,
       }
     })

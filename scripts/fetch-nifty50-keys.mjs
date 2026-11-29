@@ -17,7 +17,13 @@ const UPSTOX_SOURCE = 'https://assets.upstox.com/market-quote/instruments/exchan
 const GROWW_SOURCE = 'https://growwapi-assets.groww.in/instruments/instrument.csv'
 const OUT_FILE = new URL('../src/data/nifty50Keys.ts', import.meta.url)
 
-const nifty50Res = await fetch(NIFTY50_SOURCE, { headers: { 'User-Agent': 'Mozilla/5.0' } })
+// Hard limit on every download (spec 002, contracts/outbound-call-policy.md).
+const DOWNLOAD_TIMEOUT_MS = 60_000
+
+const nifty50Res = await fetch(NIFTY50_SOURCE, {
+  headers: { 'User-Agent': 'Mozilla/5.0' },
+  signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
+})
 if (!nifty50Res.ok) throw new Error(`Failed to fetch Nifty 50 list: ${nifty50Res.status}`)
 const nifty50Csv = await nifty50Res.text()
 const [nifty50Header, ...nifty50Lines] = nifty50Csv.trim().split('\n')
@@ -29,11 +35,11 @@ const symbols = nifty50Lines.map((line) => {
   return { symbol: cols[symbolIdx], name: cols[nameIdx] }
 })
 
-const upstoxRes = await fetch(UPSTOX_SOURCE)
+const upstoxRes = await fetch(UPSTOX_SOURCE, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
 if (!upstoxRes.ok) throw new Error(`Failed to fetch Upstox instrument master: ${upstoxRes.status}`)
 const upstoxInstruments = JSON.parse(gunzipSync(Buffer.from(await upstoxRes.arrayBuffer())).toString('utf8'))
 
-const growwRes = await fetch(GROWW_SOURCE)
+const growwRes = await fetch(GROWW_SOURCE, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
 if (!growwRes.ok) throw new Error(`Failed to fetch Groww instrument master: ${growwRes.status}`)
 const growwCsv = await growwRes.text()
 const [growwHeaderLine, ...growwLines] = growwCsv.split('\n')
@@ -48,7 +54,10 @@ for (const { symbol, name } of symbols) {
     (d) => d.segment === 'NSE_EQ' && d.instrument_type === 'EQ' && d.trading_symbol === symbol,
   )
   const growwMatch = growwRows.find(
-    (row) => growwCol(row, 'exchange') === 'NSE' && growwCol(row, 'segment') === 'CASH' && growwCol(row, 'trading_symbol') === symbol,
+    (row) =>
+      growwCol(row, 'exchange') === 'NSE' &&
+      growwCol(row, 'segment') === 'CASH' &&
+      growwCol(row, 'trading_symbol') === symbol,
   )
   if (!upstoxMatch && !growwMatch) {
     missing.push(symbol)

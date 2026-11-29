@@ -22,10 +22,16 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run report:daily
+      # Settle the six-month evaluation day (spec 003) before the report so the report can include it.
+      - run: npm run eval:settle
+        env:
+          SCAN_SHARED_SECRET: ${{ secrets.SCAN_SHARED_SECRET }}
+      # The existing report always runs, even if the evaluation step failed (FR-015).
+      - if: always()
+        run: npm run report:daily
         env:
           SCAN_SHARED_SECRET: ${{ secrets.SCAN_SHARED_SECRET }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

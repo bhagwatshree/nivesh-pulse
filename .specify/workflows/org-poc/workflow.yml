@@ -1,0 +1,73 @@
+schema_version: "1.0"
+workflow:
+  id: "org-poc"
+  name: "Org POC / Tool Evaluation"
+  version: "1.0.0"
+  author: "org-speckit"
+  description: "assess intake, research, define, shape, POC plan and scorecard, decision gate; a go hands off to migration or feature"
+
+# Gates: leave a *_verdict input empty to be asked (or paused) at that gate.
+# To make a gate a non-blocking checklist for every run, set its default to "approve".
+requires:
+  speckit_version: ">=1.4.0"
+  # Needs the bundled assess extension: specify extension add assess
+
+inputs:
+  idea:
+    type: string
+    required: true
+    prompt: "What to evaluate (e.g. Grafana Cloud vs self-hosted LGTM vs staying on Dynatrace)"
+  slug:
+    type: string
+    required: true
+    prompt: "Short kebab-case name (e.g. observability-tool-eval)"
+  integration:
+    type: string
+    default: "auto"
+  decision_verdict:
+    type: string
+    default: ""
+
+steps:
+  - id: intake
+    command: speckit.assess.intake
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "{{ inputs.idea }} slug={{ inputs.slug }}"
+
+  - id: research
+    command: speckit.assess.research
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "slug={{ inputs.slug }}"
+
+  - id: define
+    command: speckit.assess.define
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "slug={{ inputs.slug }}"
+
+  - id: shape
+    command: speckit.assess.shape
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "slug={{ inputs.slug }}"
+
+  - id: poc-plan
+    command: speckit.guardrails.poc
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "{{ inputs.idea }} slug={{ inputs.slug }}"
+
+  - id: decide
+    command: speckit.assess.decide
+    integration: "{{ inputs.integration }}"
+    input:
+      args: "slug={{ inputs.slug }}"
+
+  - id: decision-gate
+    type: gate
+    verdict_input: decision_verdict
+    message: "DECISION GATE: review poc.md scorecard and the assess verdict. On go, start org-migration (tool replacement) or org-feature (new capability)."
+    options: [approve, reject]
+    on_reject: abort

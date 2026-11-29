@@ -17,6 +17,9 @@ const jobs = [
 ]
 
 for (const [buf, size, name] of jobs) {
-  await sharp(buf, { density: 384 }).resize(size, size).png().toFile(fileURLToPath(new URL(name, root)))
+  await sharp(buf, { density: 384 })
+    .resize(size, size)
+    .png()
+    .toFile(fileURLToPath(new URL(name, root)))
   console.log('wrote', name)
 }

@@ -57,6 +57,7 @@ workflow for the scan side of this.
 | `/internal/token` | GET | `Authorization: Bearer <SCAN_SHARED_SECRET>` | Returns whichever provider's token is currently stored (Upstox preferred, Groww fallback), or `{provider: null}` if none. Called by the GitHub Actions scan job only. |
 | `/internal/screener` | POST | `Authorization: Bearer <SCAN_SHARED_SECRET>` | The scan job publishes its results here after each run. |
 | `/screener/latest` | GET | none (public, read-only) | The frontend polls this for the current top-10 list. |
+| `/api/portfolio-research` | POST `{isins: string[]}` | `Authorization: Bearer <SCAN_SHARED_SECRET>`; rate limited to 10/min; uses the stored daily Upstox session | Returns cached public ratios, sector comparisons, balance sheets, profiles, and seven-day news without exposing the broker token. |
 | `/webhook/postback`, `/webhook/notifier` | GET/POST | none | Order-update callback URLs for Upstox app registration. Always returns 200; this app doesn't place real orders through Upstox yet, so there's nothing to act on the payload for. Point the app's "Postback URL" / "Notifier Webhook Endpoint" fields here once deployed. |
 
 CORS is restricted to the origins listed in `wrangler.toml`'s `ALLOWED_ORIGINS` for browser-facing routes. The `/internal/*` routes are meant for server-to-server calls (the GitHub Actions runner) and don't rely on CORS for protection — the shared-secret bearer check is what actually gates them.
@@ -70,3 +71,9 @@ CORS is restricted to the origins listed in `wrangler.toml`'s `ALLOWED_ORIGINS` 
 | `screener:latest` | `/internal/screener` | `/screener/latest` |
 
 Tokens expire out of KV after ~20 hours (`expirationTtl`) — comfortably covers same-day reuse without holding a stale credential indefinitely.
+
+## Guardrails
+
+- Every outbound call has a hard time limit (`src/lib/http.ts`); a hung upstream returns `504 {"error":"upstream_timeout"}`.
+- Request bodies, the Upstox token response and every KV value the Worker parses are validated with zod (`src/schemas.ts`). A bad request body returns `400 {"error":"invalid_request","issues":[{path,code}]}` (paths only, never values); an invalid stored value is treated as absent and logged as `kv.invalid_value`.
+- Checks and exceptions: see `docs/GUARDRAILS.md` at the repo root. Typecheck with `npm run typecheck:proxy` from the repo root.

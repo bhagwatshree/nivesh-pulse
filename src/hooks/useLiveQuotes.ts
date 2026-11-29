@@ -70,7 +70,7 @@ export function useLiveQuotes(accessToken: string | null, symbols: string[]): Li
       }
     }
 
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true

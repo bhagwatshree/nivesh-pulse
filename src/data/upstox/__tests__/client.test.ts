@@ -9,9 +9,9 @@ afterEach(() => {
 
 describe('exchangeCode', () => {
   it('POSTs to /auth/exchange with the code and redirect_uri, and returns the token', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ access_token: 'tok_123' }), { status: 200 }),
-    )
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ access_token: 'tok_123' }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
     const result = await exchangeCode(PROXY, 'auth-code', 'https://example.com/callback')
@@ -34,7 +34,9 @@ describe('exchangeCode', () => {
 
 describe('fetchIntradayCandles', () => {
   it('GETs /api/candles with the instrument key, unit, interval, and bearer token', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'success', data: {} }), { status: 200 }))
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ status: 'success', data: {} }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
     await fetchIntradayCandles(PROXY, 'tok_123', 'NSE_EQ|INE002A01018', 'minutes', '5')
@@ -47,7 +49,9 @@ describe('fetchIntradayCandles', () => {
 
 describe('fetchQuotes', () => {
   it('GETs /api/quotes with a comma-joined instrument key list', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ status: 'success', data: {} }), { status: 200 }))
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ status: 'success', data: {} }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
 
     await fetchQuotes(PROXY, 'tok_123', ['NSE_EQ|A', 'NSE_EQ|B'])

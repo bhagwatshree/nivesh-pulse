@@ -18,9 +18,24 @@ import {
 } from '../paperTrader'
 import type { Candle } from '../../types'
 
-const bar = (time: string, o: number, h: number, l: number, c: number): Candle => ({ time, open: o, high: h, low: l, close: c, volume: 1000 })
+const bar = (time: string, o: number, h: number, l: number, c: number): Candle => ({
+  time,
+  open: o,
+  high: h,
+  low: l,
+  close: c,
+  volume: 1000,
+})
 const policy: PaperPolicy = { ...DEFAULT_PAPER_POLICY, netTargetPct: 0.003 }
-const cand = (over: Partial<Candidate> = {}): Candidate => ({ symbol: 'ABC', name: 'ABC Ltd', fillPrice: 100, fillBarTime: '10:00', atr: 0.5, score: 40, ...over })
+const cand = (over: Partial<Candidate> = {}): Candidate => ({
+  symbol: 'ABC',
+  name: 'ABC Ltd',
+  fillPrice: 100,
+  fillBarTime: '10:00',
+  atr: 0.5,
+  score: 40,
+  ...over,
+})
 
 describe('targetForNetPct', () => {
   it('returns a target whose net profit is exactly the required share of buy value', () => {
@@ -63,11 +78,26 @@ describe('planEntry', () => {
 describe('tickBook exits', () => {
   const open = () => {
     const book = newBook(20000)
-    book.open.push({ symbol: 'ABC', name: 'ABC', qty: 50, entryPrice: 100, entryBarTime: '10:00', entryTime: '10:07', stop: 99, target: 101, score: 40 })
+    book.open.push({
+      symbol: 'ABC',
+      name: 'ABC',
+      qty: 50,
+      entryPrice: 100,
+      entryBarTime: '10:00',
+      entryTime: '10:07',
+      stop: 99,
+      target: 101,
+      score: 40,
+    })
     return book
   }
   const run = (book: ReturnType<typeof open>, bars: Candle[], now: string) =>
-    tickBook(book, { nowHHMM: now, nowMs: 0, candlesBySymbol: { ABC: bars }, candidates: [], standAside: null }, policy, [])
+    tickBook(
+      book,
+      { nowHHMM: now, nowMs: 0, candlesBySymbol: { ABC: bars }, candidates: [], standAside: null },
+      policy,
+      [],
+    )
 
   it('exits at target and charges costs', () => {
     const book = open()
@@ -94,9 +124,16 @@ describe('tickBook exits', () => {
 })
 
 describe('tickBook entries', () => {
-  const input = (now: string, standAside: string | null = null) => ({ nowHHMM: now, nowMs: 0, candlesBySymbol: {}, candidates: [cand({ atr: 0.4 })], standAside })
+  const input = (now: string, standAside: string | null = null) => ({
+    nowHHMM: now,
+    nowMs: 0,
+    candlesBySymbol: {},
+    candidates: [cand({ atr: 0.4 })],
+    standAside,
+  })
   it('does not enter outside the window or when standing aside', () => {
-    const a = newBook(20000), b = newBook(20000)
+    const a = newBook(20000),
+      b = newBook(20000)
     tickBook(a, input('09:20'), policy, [])
     tickBook(b, input('10:00', 'risk-off'), policy, [])
     expect(a.open).toHaveLength(0)
@@ -113,9 +150,25 @@ describe('tickBook entries', () => {
 describe('summaries and gates', () => {
   it('reports net % of buy turnover and target status', () => {
     const book = newBook(20000)
-    tickBook(book, { nowHHMM: '10:00', nowMs: 0, candlesBySymbol: {}, candidates: [cand({ atr: 0.4 })], standAside: null }, policy, [])
+    tickBook(
+      book,
+      { nowHHMM: '10:00', nowMs: 0, candlesBySymbol: {}, candidates: [cand({ atr: 0.4 })], standAside: null },
+      policy,
+      [],
+    )
     const pos = book.open[0]
-    tickBook(book, { nowHHMM: '10:30', nowMs: 0, candlesBySymbol: { ABC: [bar('10:05', 100, pos.target + 0.1, 100, pos.target)] }, candidates: [], standAside: null }, policy, [])
+    tickBook(
+      book,
+      {
+        nowHHMM: '10:30',
+        nowMs: 0,
+        candlesBySymbol: { ABC: [bar('10:05', 100, pos.target + 0.1, 100, pos.target)] },
+        candidates: [],
+        standAside: null,
+      },
+      policy,
+      [],
+    )
     const s = summarizeBook(book, 0.003)
     expect(s.trades).toBe(1)
     expect(s.meetsTarget).toBe(true)

@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0",
+  "extensions": {
+    "assess": {
+      "version": "1.0.2",
+      "source": "local",
+      "manifest_hash": "sha256:c446e95c0cfc9482eb794fa90d428c5da3257162515db2cebd9ae3ec534d1919",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.assess.intake",
+          "speckit.assess.research",
+          "speckit.assess.define",
+          "speckit.assess.shape",
+          "speckit.assess.decide"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-11-29T08:12:07.529768+00:00"
+    },
+    "guardrails": {
+      "version": "1.0.0",
+      "source": "local",
+      "manifest_hash": "sha256:57b1a47358494833bfd7cb9b1cb9afcd567e9375560781cca2fea8175d9ca4fc",
+      "enabled": true,
+      "priority": 10,
+      "registered_commands": {
+        "claude": [
+          "speckit.guardrails.setup",
+          "speckit.guardrails.standards",
+          "speckit.guardrails.review",
+          "speckit.guardrails.testplan",
+          "speckit.guardrails.runbook",
+          "speckit.guardrails.migration",
+          "speckit.guardrails.poc"
+        ]
+      },
+      "registered_skills": [],
+      "installed_at": "2026-11-29T09:27:20.905541+00:00"
+    }
+  }
+}

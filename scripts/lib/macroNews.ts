@@ -1,3 +1,7 @@
+import { limitedFetch } from '../../src/lib/http'
+
+// Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
+const newsFetch = limitedFetch('news', 10000)
 // Macro / geopolitical headlines from Google News RSS (free, no key).
 // Used only as a coarse risk-off gate — see assessMacro in
 // src/engine/paperTrader.ts. Headlines are untrusted text: they are only
@@ -25,7 +29,7 @@ export async function fetchMacroHeadlines(nowMs: number): Promise<string[]> {
   for (const q of QUERIES) {
     try {
       const url = `https://news.google.com/rss/search?q=${encodeURIComponent(q + ' when:1d')}&hl=en-IN&gl=IN&ceid=IN:en`
-      const response = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 nivesh-pulse' } })
+      const response = await newsFetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 nivesh-pulse' } })
       if (!response.ok) continue
       const xml = await response.text()
       for (const item of xml.split('<item>').slice(1)) {

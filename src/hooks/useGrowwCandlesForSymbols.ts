@@ -63,7 +63,7 @@ export function useGrowwCandlesForSymbols(accessToken: string | null, symbols: s
       setLoading(false)
     }
 
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true

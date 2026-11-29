@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { Candle } from '../../types'
-import { computeATR, computeEMA, computeRSI, computeTechnicalScore, computeVolumeZScore, computeVWAP } from '../technicals'
+import {
+  computeATR,
+  computeEMA,
+  computeRSI,
+  computeTechnicalScore,
+  computeVolumeZScore,
+  computeVWAP,
+} from '../technicals'
 
 const candle = (open: number, high: number, low: number, close: number, volume: number, time = '09:15'): Candle => ({
   time,

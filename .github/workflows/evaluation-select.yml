@@ -1,0 +1,49 @@
+name: Evaluation - select the day's stock
+
+# 08:20 IST = 02:50 UTC, an hour before the 09:15 open on purpose: GitHub can delay scheduled runs,
+# and a selection stamped at or after the open is refused (spec 003). The minute is off-round for the
+# same reason as in screener-scan.yml.
+#
+# Needs the repository variable REPORT_TO (where notices go) and the secrets SCAN_SHARED_SECRET and
+# RESEND_API_KEY, which the other workflows already use.
+on:
+  schedule:
+    - cron: '50 2 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      date:
+        description: 'Optional: the trading day to select for (YYYY-MM-DD). Leave empty for today.'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evaluation-select
+  cancel-in-progress: false
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The date goes through an environment variable, never straight into the command line.
+      - run: |
+          npm run eval:select -- ${DATE_ARG:+--date "$DATE_ARG"}
+        env:
+          DATE_ARG: ${{ inputs.date }}
+          SCAN_SHARED_SECRET: ${{ secrets.SCAN_SHARED_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_TO: ${{ vars.REPORT_TO }}
+      # If anything above failed, still tell the owner before the open (FR-014).
+      - if: failure()
+        run: npm run eval:notice
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          REPORT_TO: ${{ vars.REPORT_TO }}

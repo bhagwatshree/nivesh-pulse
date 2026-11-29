@@ -1,5 +1,9 @@
 import { useCallback, useState } from 'react'
 import { growwConfig, isGrowwConfigured } from '../config/groww'
+import { limitedFetch } from '../lib/http'
+
+// Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
+const proxyFetch = limitedFetch('proxy', 10000)
 
 const STORAGE_KEY = 'nivesh-pulse:groww-token'
 
@@ -52,7 +56,7 @@ export function useGrowwSession(): GrowwSession {
     // effort: if this fails, the manual-token flow above still works
     // exactly as before, the screener just won't have a Groww token today.
     if (growwConfig) {
-      fetch(`${growwConfig.proxyUrl}/groww/register-token`, {
+      proxyFetch(`${growwConfig.proxyUrl}/groww/register-token`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: trimmed }),

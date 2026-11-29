@@ -1,0 +1,19 @@
+# Gitleaks configuration. Extends the default ruleset; only add allowlist entries
+# for test fixtures, and comment each one with why it is not a real credential.
+# A real secret is rotated, never allowlisted. See docs/guardrails-exceptions.md.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Fixtures and generated output that contain token-shaped strings but no credentials"
+paths = [
+  '''package-lock\.json$''',
+  '''coverage/.*''',
+  '''scripts/ci/fixtures/.*''', # sample lcov/diff for the coverage gate tests
+]
+# Fake canary strings that scripts/lib/evaluationSecrets.test.ts feeds through the jobs to prove no secret
+# reaches a log or an email. They are made up, match nothing real, and only that exact shape is allowed.
+regexes = [
+  '''(SECRET|TOKEN)-CANARY-[a-z0-9]+''',
+]

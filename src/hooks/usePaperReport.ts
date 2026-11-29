@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { growwConfig } from '../config/groww'
 import { upstoxConfig } from '../config/upstox'
 import type { PaperBook } from '../engine/paperTrader'
+import { limitedFetch } from '../lib/http'
+
+// Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
+const proxyFetch = limitedFetch('proxy', 10000)
 
 const REFRESH_MS = 60_000
 
@@ -36,9 +40,10 @@ export function usePaperReport() {
       return
     }
     let cancelled = false
+    const controller = new AbortController()
     const load = async () => {
       try {
-        const response = await fetch(`${proxyUrl}/paper/report`)
+        const response = await proxyFetch(`${proxyUrl}/paper/report`, { signal: controller.signal })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const data = (await response.json()) as PaperReport
         if (!cancelled) {
@@ -49,10 +54,11 @@ export function usePaperReport() {
         if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load the track record.')
       }
     }
-    load()
+    void load()
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true
+      controller.abort()
       window.clearInterval(timer)
     }
   }, [])
