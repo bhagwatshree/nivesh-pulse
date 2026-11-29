@@ -96,3 +96,37 @@ describe('immutability', () => {
     expect(await hashRecord(stored)).toBe(kv.store.get('eval:hash:selection:2026-12-02'))
   })
 })
+
+describe('access and size limits (security.md: fail closed; api-design.md: size limits)', () => {
+  const path = '/internal/evaluation/selection/2026-12-02'
+
+  it('refuses every internal call when the Worker secret is unset, even with "Bearer undefined"', async () => {
+    const unset = { ...env, SCAN_SHARED_SECRET: undefined } as unknown as Env
+    for (const auth of ['Bearer undefined', 'Bearer ', 'Bearer']) {
+      const request = new Request(`https://proxy.test${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: auth },
+        body: JSON.stringify(makeSelection('2026-12-02')),
+      })
+      expect((await worker.fetch(request, unset)).status).toBe(401)
+    }
+    expect(kv.store.size).toBe(0)
+  })
+
+  it('refuses a body over the cap with 413 and stores nothing', async () => {
+    const huge = { ...makeSelection('2026-12-02'), note: 'x'.repeat(300 * 1024) }
+    const res = await worker.fetch(post(path, huge), env)
+    expect(res.status).toBe(413)
+    expect(kv.store.size).toBe(0)
+  })
+
+  it('refuses an oversized body even when no length is declared', async () => {
+    const request = new Request(`https://proxy.test${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SECRET}` },
+      body: new Blob([JSON.stringify({ note: 'x'.repeat(300 * 1024) })]).stream(),
+      duplex: 'half',
+    } as RequestInit)
+    expect((await worker.fetch(request, env)).status).toBe(413)
+  })
+})

@@ -176,7 +176,7 @@ description: "Task list for Six-Month Paper Trading Evaluation (One Stock a Day)
 
 ## Phase 9: Guardrail verification
 
-- [ ] T058 Run `/speckit.guardrails.review` and resolve blocking findings
+- [X] T058 Run `/speckit.guardrails.review` and resolve blocking findings — `review.md`: 5 blockers (R1 to R5) and the missing UI tests (R6) fixed; PASS WITH WARNINGS
 - [ ] T059 Generate or update the QA test plan with `/speckit.guardrails.testplan` (traces every acceptance scenario and FR to tests; testing.md)
 - [ ] T060 Generate the runbook and release checklist with `/speckit.guardrails.runbook` (rollback: disable the two workflows and revert the report step, `wrangler rollback`; log events and SLIs from plan.md; the pre-open notice) (observability profile: runbook entries for alerts)
 - [ ] T061 Observability follow-through: confirm the seven log events are emitted with bounded labels and no values; dashboards and alerts as code remain deferred and recorded in `docs/guardrails-exceptions.md` (observability profile: required tasks scoped per plan Complexity Tracking; OpenTelemetry deferred)
@@ -250,7 +250,8 @@ Task: "T020 notice tests in scripts/lib/evaluationNotice.test.ts"
 - **Done (fifth batch)**: US3 complete (T036 to T042): scorecard logic and fixture, policy command, view and component. 422 tests in 45 files; type checks, lint and Prettier clean.
 - **Done (sixth batch)**: US4 and US5 (T043 to T048). 439 tests in 47 files; type checks, lint and Prettier clean.
 - **Done (seventh batch)**: polish T049 to T054. 450 tests in 49 files; all gates green.
-- **Next**: the guardrail checks (T058 to T064), then the go-live steps (T055 to T057), which need the owner.
+- **Done (eighth batch)**: T058 review and fixes: fail-closed constant-time auth, request body cap, live regions, audit secret; component and axe test tools added. 475 tests in 54 files; all gates green.
+- **Next**: the remaining guardrail checks (T059 to T064), then the go-live steps (T055 to T057), which need the owner.
     - **Analysis findings settled in the design documents (2026-11-29)**: F1 (the trade fields now have an `Trade.*` identity and exact citations), P1 (a failed select job also sends the notice), T1 (select now runs at 08:20 IST), I1 (a holiday is recorded as closed), I2 (prices are the first and last 5-minute bars, stated in the spec), I3 (day detail shows costs as first reported and as recomputed), N6 (defaults apply before any policy entry), D1 (Upstox only).
 - **Still open from the analysis**: E1, E2, N1 to N5.
 

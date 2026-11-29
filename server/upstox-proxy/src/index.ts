@@ -29,6 +29,7 @@
 import { TimeoutError, limitedFetch } from '../../../src/lib/http'
 import { handleEvaluationInternal, handleEvaluationReport } from './evaluation'
 import { PAPER_SCHEMAS } from '../../../src/lib/paperSchemas'
+import { isAuthorizedBearer } from './auth'
 import { UpstreamShapeError, parseBody, parseUpstream, readStored, type IssueSummary } from '../../../src/lib/validate'
 import {
   AuthExchangeBody,
@@ -156,8 +157,7 @@ async function handleGrowwRegisterToken(request: Request, env: Env, cors: Header
 }
 
 function isAuthorizedForInternal(request: Request, env: Env): boolean {
-  const auth = request.headers.get('Authorization')
-  return auth === `Bearer ${env.SCAN_SHARED_SECRET}`
+  return isAuthorizedBearer(request.headers.get('Authorization'), env.SCAN_SHARED_SECRET)
 }
 
 async function handleInternalToken(request: Request, env: Env, cors: HeadersInit): Promise<Response> {

@@ -23,6 +23,7 @@ import {
 import { isBeforeOpen, isValidDate, istDateOf } from '../../../src/engine/evaluation/calendar'
 import { hashRecord } from '../../../src/lib/hash'
 import { parseBody, readStored, type IssueSummary } from '../../../src/lib/validate'
+import { isAuthorizedBearer } from './auth'
 import type { Env } from './index'
 
 const RECORD_PREFIX: Record<RecordKind, string> = {
@@ -48,7 +49,7 @@ function invalid(issues: IssueSummary[], cors: Cors): Response {
 }
 
 function isAuthorized(request: Request, env: Env): boolean {
-  return request.headers.get('Authorization') === `Bearer ${env.SCAN_SHARED_SECRET}`
+  return isAuthorizedBearer(request.headers.get('Authorization'), env.SCAN_SHARED_SECRET)
 }
 
 async function listKeys(kv: KVNamespace, prefix: string): Promise<string[]> {
@@ -88,13 +89,26 @@ async function storeOnce(
   return json({ status: 'ok', sha256 }, 200, cors)
 }
 
-async function readJson(request: Request): Promise<{ ok: true; body: unknown } | { ok: false }> {
+/** A ranking of 50 stocks is about 10 KB; 256 KB leaves ample room and stops an oversized write early. */
+export const MAX_BODY_BYTES = 256 * 1024
+
+type Body = { ok: true; body: unknown } | { ok: false; tooLarge?: true }
+
+async function readJson(request: Request): Promise<Body> {
+  const declared = Number(request.headers.get('Content-Length'))
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { ok: false, tooLarge: true }
   try {
-    return { ok: true, body: await request.json() }
+    const text = await request.text()
+    // The header can be absent or wrong, so the real length is checked too.
+    if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) return { ok: false, tooLarge: true }
+    return { ok: true, body: JSON.parse(text) }
   } catch {
     return { ok: false }
   }
 }
+
+const badBody = (raw: Extract<Body, { ok: false }>, cors: Cors): Response =>
+  raw.tooLarge ? json({ error: 'payload_too_large' }, 413, cors) : json({ error: 'invalid_json' }, 400, cors)
 
 async function writeRecord(
   kind: RecordKind,
@@ -106,7 +120,7 @@ async function writeRecord(
 ): Promise<Response> {
   if (!isValidDate(date)) return invalid([{ path: 'date', code: 'invalid_date' }], cors)
   const raw = await readJson(request)
-  if (!raw.ok) return json({ error: 'invalid_json' }, 400, cors)
+  if (!raw.ok) return badBody(raw, cors)
 
   const parsed = parseBody(RECORD_SCHEMAS[kind] as ZodType<Record<string, unknown>>, raw.body)
   if (!parsed.ok) return invalid(parsed.issues, cors)
@@ -127,7 +141,7 @@ async function writeRecord(
 
 async function writePolicy(request: Request, env: Env, cors: Cors): Promise<Response> {
   const raw = await readJson(request)
-  if (!raw.ok) return json({ error: 'invalid_json' }, 400, cors)
+  if (!raw.ok) return badBody(raw, cors)
   const parsed = parseBody(PolicyEntrySchema, raw.body)
   if (!parsed.ok) return invalid(parsed.issues, cors)
 

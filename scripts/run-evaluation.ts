@@ -45,13 +45,16 @@ function liveIo(secret: string): RunIo {
 
 async function main(): Promise<number> {
   const secret = process.env.SCAN_SHARED_SECRET
-  if (!dryRun && mode !== 'notice' && !secret) {
+  // The audit reads the real ledger whatever the flags, so it always needs the secret.
+  const needsSecret = mode === 'audit' || (!dryRun && mode !== 'notice')
+  if (needsSecret && !secret) {
     console.error('SCAN_SHARED_SECRET is not set — refusing to run.')
     return 1
   }
 
   if (mode === 'audit') {
-    return runAuditMode({ loadLedger: () => loadLedger(secret!), nowMs: Date.now(), log: (line) => console.log(line) })
+    const key = secret ?? ''
+    return runAuditMode({ loadLedger: () => loadLedger(key), nowMs: Date.now(), log: (line) => console.log(line) })
   }
 
   if (mode === 'policy') {

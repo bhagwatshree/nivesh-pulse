@@ -75,8 +75,16 @@ export default function EvaluationSection() {
       </div>
 
       <article className="panel screener-panel">
-        {error && <p className="screener-updated">The evaluation is unavailable: {error}</p>}
-        {!report && !error && <p className="screener-updated">Loading…</p>}
+        {error && (
+          <p className="screener-updated" role="alert">
+            The evaluation is unavailable: {error}
+          </p>
+        )}
+        {!report && !error && (
+          <p className="screener-updated" role="status">
+            Loading…
+          </p>
+        )}
         {report && <EvaluationScorecard report={report} />}
         {report && dates.length === 0 && <p className="screener-updated">No days recorded yet.</p>}
 
