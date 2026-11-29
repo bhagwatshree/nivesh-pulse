@@ -2,23 +2,41 @@
 // archives the day into the multi-month history, and emails the result.
 // Invoked by .github/workflows/daily-report.yml at ~15:45 IST.
 
-import { DEFAULT_PAPER_POLICY, istDate, netPnl, summarizeBook, type BookSummary, type PaperDayState } from '../src/engine/paperTrader'
+import {
+  DEFAULT_PAPER_POLICY,
+  istDate,
+  netPnl,
+  summarizeBook,
+  type BookSummary,
+  type PaperDayState,
+} from '../src/engine/paperTrader'
 import { mapCandleResponse } from '../src/data/upstox/mappers'
 import { nifty50Keys } from '../src/data/nifty50Keys'
 import { PROXY_URL, loadPaper, savePaper, type DayRecord } from './lib/paperStore'
+import { limitedFetch } from '../src/lib/http'
+import { parseUpstream } from '../src/lib/validate'
+import { InternalTokenResponseSchema } from './lib/schemas'
+
+// Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
+const proxyFetch = limitedFetch('proxy', 10000)
+const upstoxFetch = limitedFetch('upstox', 8000)
+const emailFetch = limitedFetch('email', 15000)
 
 const SECRET = process.env.SCAN_SHARED_SECRET
 const RESEND_API_KEY = process.env.RESEND_API_KEY
 const REPORT_TO = process.env.REPORT_TO ?? 'bhagwat.shree@gmail.com'
 const REPORT_FROM = process.env.REPORT_FROM ?? 'NiveshPulse <onboarding@resend.dev>'
-const NET_TARGET_PCT = process.env.NET_TARGET_PCT ? Number(process.env.NET_TARGET_PCT) / 100 : DEFAULT_PAPER_POLICY.netTargetPct
+const NET_TARGET_PCT = process.env.NET_TARGET_PCT
+  ? Number(process.env.NET_TARGET_PCT) / 100
+  : DEFAULT_PAPER_POLICY.netTargetPct
 
 if (!SECRET) {
   console.error('SCAN_SHARED_SECRET is not set — refusing to run.')
   process.exit(1)
 }
 
-const inr = (n: number) => `${n < 0 ? '-' : ''}₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const inr = (n: number) =>
+  `${n < 0 ? '-' : ''}₹${Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const pct = (n: number | null) => (n === null ? '—' : `${n.toFixed(2)}%`)
 
 async function closeLeftovers(state: PaperDayState): Promise<string[]> {
@@ -28,8 +46,8 @@ async function closeLeftovers(state: PaperDayState): Promise<string[]> {
 
   let token: string | null = null
   try {
-    const r = await fetch(`${PROXY_URL}/internal/token`, { headers: { Authorization: `Bearer ${SECRET}` } })
-    const body = (await r.json()) as { provider: string | null; accessToken: string | null }
+    const r = await proxyFetch(`${PROXY_URL}/internal/token`, { headers: { Authorization: `Bearer ${SECRET}` } })
+    const body = parseUpstream(InternalTokenResponseSchema, await r.json(), 'proxy.internal.token')
     token = body.provider === 'upstox' ? body.accessToken : null
   } catch {
     // falls through to NO_DATA below
@@ -41,7 +59,9 @@ async function closeLeftovers(state: PaperDayState): Promise<string[]> {
     if (!token || !key) continue
     try {
       const url = `https://api.upstox.com/v3/historical-candle/intraday/${encodeURIComponent(key)}/minutes/5`
-      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } })
+      const response = await upstoxFetch(url, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      })
       const candles = mapCandleResponse(await response.json())
       const last = candles[candles.length - 1]
       if (last) lastClose.set(symbol, { price: last.close, time: last.time })
@@ -70,14 +90,17 @@ async function closeLeftovers(state: PaperDayState): Promise<string[]> {
       costs,
       netPnl: net,
     })
-    notes.push(`${p.symbol} was still open at report time (scan missed square-off); closed at ${last ? 'last price' : 'entry price — no data'}.`)
+    notes.push(
+      `${p.symbol} was still open at report time (scan missed square-off); closed at ${last ? 'last price' : 'entry price — no data'}.`,
+    )
   }
   for (const b of Object.values(state.books)) b.open = []
   return notes
 }
 
 function bookTable(s: BookSummary): string {
-  const row = (k: string, v: string) => `<tr><td style="padding:3px 12px 3px 0;color:#555">${k}</td><td style="text-align:right"><b>${v}</b></td></tr>`
+  const row = (k: string, v: string) =>
+    `<tr><td style="padding:3px 12px 3px 0;color:#555">${k}</td><td style="text-align:right"><b>${v}</b></td></tr>`
   const met = s.meetsTarget === null ? 'no trades' : s.meetsTarget ? 'YES' : 'NO'
   return `<table style="border-collapse:collapse;font-size:14px">
     ${row('Trades (wins)', `${s.trades} (${s.wins})`)}
@@ -132,7 +155,9 @@ async function main() {
   }
 
   // Cumulative, per capital, across every archived day.
-  const capitals = [...new Set(history.flatMap((d) => Object.values(d.books).map((b) => b.capital)))].sort((a, b) => a - b)
+  const capitals = [...new Set(history.flatMap((d) => Object.values(d.books).map((b) => b.capital)))].sort(
+    (a, b) => a - b,
+  )
   const cumulative = capitals.map((capital) => {
     let net = 0
     let turnover = 0
@@ -167,7 +192,9 @@ async function main() {
 
   const macroLine = state
     ? `<p>Scans today: ${state.ticks}. Macro/geopolitical risk: <b>${state.macro?.level ?? 'n/a'}</b>${
-        state.macro?.riskOffHeadlines.length ? '<br>' + state.macro.riskOffHeadlines.map((h) => `• ${h}`).join('<br>') : ''
+        state.macro?.riskOffHeadlines.length
+          ? '<br>' + state.macro.riskOffHeadlines.map((h) => `• ${h}`).join('<br>')
+          : ''
       }</p>`
     : ''
 
@@ -179,10 +206,21 @@ async function main() {
   ${state ? `<h3>Trades</h3><table style="border-collapse:collapse;font-size:13px" cellpadding="4"><tr style="text-align:left"><th>Cap</th><th>Stock</th><th>Qty</th><th>In</th><th>Out</th><th>Why</th><th>Net</th></tr>${tradeRows || '<tr><td colspan="7">No trades today.</td></tr>'}</table>` : ''}
   <h3>Since start (${history.length} day${history.length === 1 ? '' : 's'})</h3>
   <table style="border-collapse:collapse;font-size:13px" cellpadding="4"><tr style="text-align:left"><th>Capital</th><th>Trades</th><th>Days traded</th><th>Days ≥ target</th><th>Cumulative net</th><th>Net % of money bought</th></tr>${
-    cumulative.map((c) => `<tr><td>₹${c.capital.toLocaleString('en-IN')}</td><td>${c.trades}</td><td>${c.tradingDays}</td><td>${c.hitDays}</td><td>${inr(c.net)}</td><td>${pct(c.pct)}</td></tr>`).join('') ||
-    '<tr><td colspan="6">No history yet.</td></tr>'
+    cumulative
+      .map(
+        (c) =>
+          `<tr><td>₹${c.capital.toLocaleString('en-IN')}</td><td>${c.trades}</td><td>${c.tradingDays}</td><td>${c.hitDays}</td><td>${inr(c.net)}</td><td>${pct(c.pct)}</td></tr>`,
+      )
+      .join('') || '<tr><td colspan="6">No history yet.</td></tr>'
   }</table>
-  ${state && state.notes.length ? `<h3>Why the engine skipped or stood aside</h3><ul style="font-size:13px">${state.notes.slice(0, 15).map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}
+  ${
+    state && state.notes.length
+      ? `<h3>Why the engine skipped or stood aside</h3><ul style="font-size:13px">${state.notes
+          .slice(0, 15)
+          .map((n) => `<li>${n}</li>`)
+          .join('')}</ul>`
+      : ''
+  }
   ${extraNotes.length ? `<h3>Notices</h3><ul style="font-size:13px">${extraNotes.map((n) => `<li>${n}</li>`).join('')}</ul>` : ''}
   <p style="color:#888;font-size:12px">Cost rates are estimates (Rs20-or-0.1% brokerage; current STT/GST/stamp/exchange/SEBI) — check against your broker's contract note. Key ratios (P/E, ROE vs sector) are used only as a veto on clearly weak names. Not investment advice.</p>
   </div>`
@@ -192,7 +230,7 @@ async function main() {
     console.error('RESEND_API_KEY is not set — report built but NOT emailed.')
     process.exit(1)
   }
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await emailFetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: REPORT_FROM, to: [REPORT_TO], subject: `NiveshPulse daily report ${today}`, html }),

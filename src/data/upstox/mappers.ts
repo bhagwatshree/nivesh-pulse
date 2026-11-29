@@ -1,16 +1,10 @@
 import type { Candle } from '../../types'
+import { UpstoxCandleResponseSchema, UpstoxQuoteResponseSchema } from './schemas'
 
 export class UpstoxResponseShapeError extends Error {
   constructor(message: string) {
     super(message)
     this.name = 'UpstoxResponseShapeError'
-  }
-}
-
-interface RawCandleResponse {
-  status?: string
-  data?: {
-    candles?: unknown[]
   }
 }
 
@@ -27,15 +21,14 @@ interface RawCandleResponse {
  * ordering is exactly the kind of thing that breaks silently later.
  */
 export function mapCandleResponse(response: unknown): Candle[] {
-  const parsed = response as RawCandleResponse
-  const candles = parsed?.data?.candles
-  if (!Array.isArray(candles)) {
-    throw new UpstoxResponseShapeError(`Unexpected candle response shape from Upstox (status: ${String(parsed?.status)})`)
+  const checked = UpstoxCandleResponseSchema.safeParse(response)
+  if (!checked.success) {
+    const status = (response as { status?: unknown } | null)?.status
+    throw new UpstoxResponseShapeError(`Unexpected candle response shape from Upstox (status: ${String(status)})`)
   }
 
-  return candles
-    .map((raw) => {
-      const [timestamp, open, high, low, close, volume] = raw as [string, number, number, number, number, number, number?]
+  return checked.data.data.candles
+    .map(([timestamp, open, high, low, close, volume]) => {
       const parsedTime = new Date(timestamp)
       if (Number.isNaN(parsedTime.getTime())) {
         throw new UpstoxResponseShapeError(`Unparseable candle timestamp from Upstox: ${String(timestamp)}`)
@@ -53,7 +46,7 @@ export function mapCandleResponse(response: unknown): Candle[] {
           high,
           low,
           close,
-          volume,
+          volume: volume ?? 0,
         } satisfies Candle,
       }
     })
@@ -74,11 +67,6 @@ export interface QuoteSnapshot {
   timestampMs?: number
 }
 
-interface RawQuoteResponse {
-  status?: string
-  data?: Record<string, Record<string, unknown>>
-}
-
 /**
  * Maps Upstox's full market quote response into a flat list. Contract
  * verified against
@@ -90,28 +78,26 @@ interface RawQuoteResponse {
  * rather than assuming a specific key format.
  */
 export function mapQuoteResponse(response: unknown): QuoteSnapshot[] {
-  const parsed = response as RawQuoteResponse
-  const data = parsed?.data
-  if (!data || typeof data !== 'object') {
-    throw new UpstoxResponseShapeError(`Unexpected quote response shape from Upstox (status: ${String(parsed?.status)})`)
+  const checked = UpstoxQuoteResponseSchema.safeParse(response)
+  if (!checked.success) {
+    const issue = checked.error.issues[0]
+    // data -> <entry key> -> field: name the entry (an instrument key, not a secret), never a value.
+    if (issue && issue.path[0] === 'data' && typeof issue.path[1] === 'string') {
+      throw new UpstoxResponseShapeError(`Quote entry "${issue.path[1]}" is missing a numeric last_price`)
+    }
+    const status = (response as { status?: unknown } | null)?.status
+    throw new UpstoxResponseShapeError(`Unexpected quote response shape from Upstox (status: ${String(status)})`)
   }
 
-  return Object.entries(data).map(([key, entry]) => {
-    const ohlc = (entry.ohlc ?? {}) as Record<string, number>
-    const lastPrice = entry.last_price
-    if (typeof lastPrice !== 'number') {
-      throw new UpstoxResponseShapeError(`Quote entry "${key}" is missing a numeric last_price`)
-    }
-    return {
-      key,
-      symbol: (entry.symbol ?? entry.trading_symbol) as string | undefined,
-      lastPrice,
-      open: ohlc.open,
-      high: ohlc.high,
-      low: ohlc.low,
-      close: ohlc.close,
-      volume: entry.volume as number | undefined,
-      timestampMs: entry.timestamp as number | undefined,
-    }
-  })
+  return Object.entries(checked.data.data).map(([key, entry]) => ({
+    key,
+    symbol: entry.symbol ?? entry.trading_symbol,
+    lastPrice: entry.last_price,
+    open: entry.ohlc?.open,
+    high: entry.ohlc?.high,
+    low: entry.ohlc?.low,
+    close: entry.ohlc?.close,
+    volume: entry.volume,
+    timestampMs: entry.timestamp,
+  }))
 }

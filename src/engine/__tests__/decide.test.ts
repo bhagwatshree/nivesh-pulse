@@ -19,7 +19,10 @@ describe('decide', () => {
   })
 
   it('returns WAIT/GATE_FAILED when score clears the threshold but a required gate fails', () => {
-    const gates: GateResult[] = [...passingGates, { label: 'Entry confirmation', status: 'FAIL', detail: 'no close above VWAP' }]
+    const gates: GateResult[] = [
+      ...passingGates,
+      { label: 'Entry confirmation', status: 'FAIL', detail: 'no close above VWAP' },
+    ]
     const result = decide({ score: 95, gates, heldQuantity: 0, exitTriggered: false }, DEFAULT_POLICY)
     expect(result.action).toBe('WAIT')
     if (result.action === 'WAIT' && result.reason.kind === 'GATE_FAILED') {

@@ -150,7 +150,7 @@ function buildOrderTicket(
   activePosition: Position | undefined,
 ): OrderTicket | null {
   const isExit = signal.action === 'EXIT'
-  const quantity = isExit ? activePosition?.quantity ?? 0 : allocation?.quantity ?? 0
+  const quantity = isExit ? (activePosition?.quantity ?? 0) : (allocation?.quantity ?? 0)
   if (quantity <= 0) return null
   const price = isExit ? signal.price : (signal.entryLow + signal.entryHigh) / 2
   const maxLoss = isExit ? 0 : Math.max(0, price - signal.stopLoss) * quantity
@@ -206,13 +206,20 @@ function ScoreRing({ score }: { score: number }) {
 // Matched by exact label first, then by substring so a label like
 // "RSI (14)" or "RSI not overbought" still finds the "RSI" entry.
 const GLOSSARY: Record<string, string> = {
-  'Trend & VWAP': 'Combines EMA9-vs-EMA21 trend direction with price-vs-VWAP separation — computed from real candles, the largest single scored category (max 25).',
-  Momentum: 'Rewards RSI(14) sitting in a constructive-but-not-overbought band (roughly 50–80), peaking near 65 (max 20).',
-  'Volume & liquidity': 'Today’s volume compared to its own recent baseline, as a standard-deviation z-score, capped at 2σ (max 15).',
-  'Market & sector': 'How the stock is doing relative to its sector/index. Not scored — no live sector-relative-strength feed is integrated yet.',
-  'News & events': 'Verified announcements/news as a supporting or vetoing signal. Not scored numerically — see the real Corporate actions & news panel below instead; turning a headline into a point value would be a fabricated judgment, not a measurement.',
-  'Peer fundamentals': 'Profitability/balance-sheet standing versus industry peers. Not scored — no live fundamentals feed is integrated yet.',
-  'Risk quality': 'Whether stop distance and position size fit the risk budget. Not scored here — risk sizing is enforced directly by the allocation engine instead of a separate point value.',
+  'Trend & VWAP':
+    'Combines EMA9-vs-EMA21 trend direction with price-vs-VWAP separation — computed from real candles, the largest single scored category (max 25).',
+  Momentum:
+    'Rewards RSI(14) sitting in a constructive-but-not-overbought band (roughly 50–80), peaking near 65 (max 20).',
+  'Volume & liquidity':
+    'Today’s volume compared to its own recent baseline, as a standard-deviation z-score, capped at 2σ (max 15).',
+  'Market & sector':
+    'How the stock is doing relative to its sector/index. Not scored — no live sector-relative-strength feed is integrated yet.',
+  'News & events':
+    'Verified announcements/news as a supporting or vetoing signal. Not scored numerically — see the real Corporate actions & news panel below instead; turning a headline into a point value would be a fabricated judgment, not a measurement.',
+  'Peer fundamentals':
+    'Profitability/balance-sheet standing versus industry peers. Not scored — no live fundamentals feed is integrated yet.',
+  'Risk quality':
+    'Whether stop distance and position size fit the risk budget. Not scored here — risk sizing is enforced directly by the allocation engine instead of a separate point value.',
   'Trend confirmed': 'Passes when the 9-period EMA is above the 21-period EMA — a short-term uptrend.',
   'VWAP reclaimed': 'Passes when price is at or above the session’s Volume-Weighted Average Price.',
   'RSI not overbought': 'Passes when RSI(14) is below 80, guarding against buying into an already-extended move.',
@@ -220,9 +227,12 @@ const GLOSSARY: Record<string, string> = {
   RSI: 'Relative Strength Index (14-period) — momentum on a 0–100 scale. Below ~30 is often called oversold, above ~70 overbought.',
   VWAP: 'Volume-Weighted Average Price — today’s average traded price, weighted by volume. A common intraday fair-value reference line.',
   'EMA 9/21': 'Exponential Moving Averages over 9 and 21 candles — EMA9 above EMA21 is read as a short-term uptrend.',
-  'EMA 5': 'A 5-period EMA plotted on this chart for a fast, reactive trend line — illustrative only; the scoring model itself compares EMA9 vs EMA21, not this line.',
-  'Volume z-score': 'How many standard deviations today’s volume is above (positive) or below (negative) its own recent baseline.',
-  Volume: 'How many standard deviations today’s volume is above (positive) or below (negative) its own recent baseline.',
+  'EMA 5':
+    'A 5-period EMA plotted on this chart for a fast, reactive trend line — illustrative only; the scoring model itself compares EMA9 vs EMA21, not this line.',
+  'Volume z-score':
+    'How many standard deviations today’s volume is above (positive) or below (negative) its own recent baseline.',
+  Volume:
+    'How many standard deviations today’s volume is above (positive) or below (negative) its own recent baseline.',
 }
 
 function lookupGlossary(label: string): string | undefined {
@@ -238,6 +248,7 @@ function Glossary({ label }: { label: string }) {
   const definition = lookupGlossary(label)
   if (!definition) return <>{label}</>
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- focusable on purpose: keyboard users must be able to focus the term to reveal its tooltip (WCAG 1.4.13); see docs/guardrails-exceptions.md
     <span className="term-tooltip" tabIndex={0}>
       {label}
       <span className="term-tooltip-bubble" role="tooltip">
@@ -399,9 +410,10 @@ function App() {
     () => ({ ...growwQuotes.bySymbol, ...liveQuotes.bySymbol }),
     [growwQuotes.bySymbol, liveQuotes.bySymbol],
   )
-  const liveLastUpdated = [liveQuotes.lastUpdated, growwQuotes.lastUpdated]
-    .filter((date): date is Date => date !== null)
-    .sort((a, b) => b.getTime() - a.getTime())[0] ?? null
+  const liveLastUpdated =
+    [liveQuotes.lastUpdated, growwQuotes.lastUpdated]
+      .filter((date): date is Date => date !== null)
+      .sort((a, b) => b.getTime() - a.getTime())[0] ?? null
 
   // Real signals + decision profiles (src/engine/liveSignal.ts): full
   // technicals from a symbol's own live candles when a broker session is
@@ -591,7 +603,8 @@ function App() {
     return !query || signal.symbol.toLowerCase().includes(query) || signal.company.toLowerCase().includes(query)
   })
   const activePosition = positions.find((position) => position.symbol === selected.symbol)
-  const orderQuantity = selected.action === 'EXIT' ? activePosition?.quantity ?? 0 : selectedAllocation?.quantity ?? 0
+  const orderQuantity =
+    selected.action === 'EXIT' ? (activePosition?.quantity ?? 0) : (selectedAllocation?.quantity ?? 0)
   const totalPnl = positions.reduce((sum, position) => {
     const quote = signals.find((signal) => signal.symbol === position.symbol)?.price ?? position.averagePrice
     return sum + (quote - position.averagePrice) * position.quantity
@@ -709,7 +722,9 @@ function App() {
       </nav>
       <div className="sidebar-spacer" />
       <div className="paper-mode-card">
-        <span className="paper-mode-icon"><ShieldCheck size={18} /></span>
+        <span className="paper-mode-icon">
+          <ShieldCheck size={18} />
+        </span>
         <div>
           <strong>Paper mode is on</strong>
           <p>Orders use simulated fills.</p>
@@ -750,7 +765,9 @@ function App() {
             <Brand compact />
           </div>
           <div className="market-state">
-            <span className="pulse-dot"><span /></span>
+            <span className="pulse-dot">
+              <span />
+            </span>
             <strong>Replay running</strong>
             <span>·</span>
             <span>Simulated NSE session</span>
@@ -798,8 +815,10 @@ function App() {
           {anyLiveConnected ? (
             <p>
               <strong>Live prices from {providerLabel}.</strong>
-              {upstoxConnected && growwConnected && ' Upstox preferred, Groww fills in automatically for anything Upstox misses.'}
-              {' '}Scores, entries, stops and fills remain the synthetic v0.3-demo baseline—not investment advice.
+              {upstoxConnected &&
+                growwConnected &&
+                ' Upstox preferred, Groww fills in automatically for anything Upstox misses.'}{' '}
+              Scores, entries, stops and fills remain the synthetic v0.3-demo baseline—not investment advice.
               {liveLastUpdated && (
                 <> Updated {Math.max(0, Math.round((now.getTime() - liveLastUpdated.getTime()) / 1000))}s ago.</>
               )}
@@ -807,7 +826,9 @@ function App() {
           ) : upstoxSession.status === 'connecting' ? (
             <p>Connecting to your Upstox account…</p>
           ) : upstoxSession.status === 'error' ? (
-            <p><strong>Upstox connection failed:</strong> {upstoxSession.error}</p>
+            <p>
+              <strong>Upstox connection failed:</strong> {upstoxSession.error}
+            </p>
           ) : (
             <p>
               <strong>Interface demo:</strong> prices, news, scores and fills are synthetic—not live market data or
@@ -833,15 +854,21 @@ function App() {
         </div>
 
         {isGrowwConfigured && (
-          <div className={growwSession.status === 'connected' ? 'demo-notice demo-notice-live demo-notice-groww' : 'demo-notice demo-notice-groww'}>
+          <div
+            className={
+              growwSession.status === 'connected'
+                ? 'demo-notice demo-notice-live demo-notice-groww'
+                : 'demo-notice demo-notice-groww'
+            }
+          >
             {growwSession.status === 'connected' ? <Wifi size={16} /> : <Info size={16} />}
             {growwSession.status === 'connected' ? (
               <p>
                 <strong>Groww token active.</strong>
                 {upstoxConnected
                   ? ' Filling in automatically for anything Upstox misses.'
-                  : ' Feeding live prices.'}
-                {' '}Expires ~6:00 AM IST daily—reconnect with a fresh token tomorrow.
+                  : ' Feeding live prices.'}{' '}
+                Expires ~6:00 AM IST daily—reconnect with a fresh token tomorrow.
               </p>
             ) : (
               <>
@@ -904,7 +931,10 @@ function App() {
             </div>
           </section>
 
-          <section className="market-tape" aria-label={hasLiveIndices ? 'Live market indices' : 'Illustrative market indices'}>
+          <section
+            className="market-tape"
+            aria-label={hasLiveIndices ? 'Live market indices' : 'Illustrative market indices'}
+          >
             <span className="tape-label">
               <Radio size={14} /> {hasLiveIndices ? `Live · ${providerLabel}` : 'Demo snapshot'}
             </span>
@@ -923,42 +953,60 @@ function App() {
           <section className="summary-grid" aria-label="Day summary">
             <article className="summary-card capital-summary">
               <div className="summary-topline">
-                <span className="metric-icon"><WalletCards size={17} /></span>
+                <span className="metric-icon">
+                  <WalletCards size={17} />
+                </span>
                 <span className="metric-label">Trading capital</span>
-                <button className="mini-link" onClick={() => navigateTo('plan')}>Edit</button>
+                <button className="mini-link" onClick={() => navigateTo('plan')}>
+                  Edit
+                </button>
               </div>
               <strong className="metric-value">{inr(capital)}</strong>
-              <span className="metric-note">{inr(invested)} planned · {allocations.length} equities</span>
+              <span className="metric-note">
+                {inr(invested)} planned · {allocations.length} equities
+              </span>
             </article>
             <article className="summary-card">
               <div className="summary-topline">
-                <span className="metric-icon green"><Crosshair size={17} /></span>
+                <span className="metric-icon green">
+                  <Crosshair size={17} />
+                </span>
                 <span className="metric-label">Valid setups</span>
                 <span className="tiny-status">Now</span>
               </div>
-              <strong className="metric-value">{buySignals.length} <small>of {signals.length}</small></strong>
+              <strong className="metric-value">
+                {buySignals.length} <small>of {signals.length}</small>
+              </strong>
               <span className={riskBreached ? 'metric-note negative-note' : 'metric-note positive-note'}>
                 <ArrowUpRight size={14} /> {strongBuyCount} strong · {developingBuyCount} developing
               </span>
             </article>
             <article className="summary-card">
               <div className="summary-topline">
-                <span className="metric-icon amber"><ShieldCheck size={17} /></span>
+                <span className="metric-icon amber">
+                  <ShieldCheck size={17} />
+                </span>
                 <span className="metric-label">Daily risk budget</span>
                 <span className={riskBreached ? 'metric-percent metric-percent-breached' : 'metric-percent'}>
                   {riskUsed.toFixed(0)}%
                 </span>
               </div>
-              <strong className="metric-value">{inr(maxModeledLoss)} <small>modeled</small></strong>
+              <strong className="metric-value">
+                {inr(maxModeledLoss)} <small>modeled</small>
+              </strong>
               <div className={riskBreached ? 'risk-progress risk-progress-breached' : 'risk-progress'}>
                 <span style={{ width: `${Math.min(100, riskUsed)}%` }} />
               </div>
             </article>
             <article className="summary-card countdown-card">
               <div className="summary-topline">
-                <span className="metric-icon blue"><RefreshCw size={17} /></span>
+                <span className="metric-icon blue">
+                  <RefreshCw size={17} />
+                </span>
                 <span className="metric-label">Next model scan</span>
-                <span className="live-label"><i /> ACTIVE</span>
+                <span className="live-label">
+                  <i /> ACTIVE
+                </span>
               </div>
               <strong className="metric-value mono">{formatTimer(scanSeconds)}</strong>
               <span className="metric-note">Signals expire at the next scan</span>
@@ -974,7 +1022,9 @@ function App() {
                     <span className="exchange-tag">{selected.exchange}</span>
                     <SignalBadge action={selected.action} />
                   </div>
-                  <p>{selected.company} <span>·</span> {selected.sector}</p>
+                  <p>
+                    {selected.company} <span>·</span> {selected.sector}
+                  </p>
                 </div>
                 <div className="quote-block">
                   <strong>{inr(selected.price, 2)}</strong>
@@ -987,10 +1037,14 @@ function App() {
               <div className="timeframe-row">
                 <div className="timeframe-tabs">
                   {['1m', '5m', '15m', '1h'].map((timeframe) => (
-                    <button key={timeframe} className={timeframe === '5m' ? 'active' : ''}>{timeframe}</button>
+                    <button key={timeframe} className={timeframe === '5m' ? 'active' : ''}>
+                      {timeframe}
+                    </button>
                   ))}
                 </div>
-                <span><Clock3 size={14} /> Updated {selected.updatedAt} IST</span>
+                <span>
+                  <Clock3 size={14} /> Updated {selected.updatedAt} IST
+                </span>
               </div>
               <CandlestickChart
                 key={selected.symbol}
@@ -1003,7 +1057,9 @@ function App() {
             <article className={`panel decision-card decision-${selected.action.toLowerCase()}`}>
               <div className="decision-topline">
                 <SignalBadge action={selected.action} />
-                <span className="validity"><Clock3 size={14} /> Valid for {formatTimer(scanSeconds)}</span>
+                <span className="validity">
+                  <Clock3 size={14} /> Valid for {formatTimer(scanSeconds)}
+                </span>
               </div>
               <div className="decision-title-row">
                 <div>
@@ -1017,36 +1073,84 @@ function App() {
               <div className="trade-levels">
                 {selected.action === 'BUY' ? (
                   <>
-                    <div><span>Entry zone</span><strong>{inr(selected.entryLow, 2)}–{inr(selected.entryHigh, 2).replace('₹', '')}</strong></div>
-                    <div><span>Indicative exit zone</span><strong className="text-buy">{inr(selected.target, 2)}</strong></div>
-                    <div><span>Protective stop</span><strong className="text-exit">{inr(selected.stopLoss, 2)}</strong></div>
-                    <div><span>Risk / reward</span><strong>{selected.riskReward}</strong></div>
+                    <div>
+                      <span>Entry zone</span>
+                      <strong>
+                        {inr(selected.entryLow, 2)}–{inr(selected.entryHigh, 2).replace('₹', '')}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Indicative exit zone</span>
+                      <strong className="text-buy">{inr(selected.target, 2)}</strong>
+                    </div>
+                    <div>
+                      <span>Protective stop</span>
+                      <strong className="text-exit">{inr(selected.stopLoss, 2)}</strong>
+                    </div>
+                    <div>
+                      <span>Risk / reward</span>
+                      <strong>{selected.riskReward}</strong>
+                    </div>
                   </>
                 ) : selected.action === 'EXIT' ? (
                   <>
-                    <div><span>Current price</span><strong>{inr(selected.price, 2)}</strong></div>
-                    <div><span>Exit trigger</span><strong className="text-exit">Below {inr(selected.stopLoss, 2)}</strong></div>
-                    <div><span>Paper holding</span><strong>{activePosition ? `${activePosition.quantity} shares` : 'None'}</strong></div>
-                    <div><span>Instruction</span><strong>Do not reverse short</strong></div>
+                    <div>
+                      <span>Current price</span>
+                      <strong>{inr(selected.price, 2)}</strong>
+                    </div>
+                    <div>
+                      <span>Exit trigger</span>
+                      <strong className="text-exit">Below {inr(selected.stopLoss, 2)}</strong>
+                    </div>
+                    <div>
+                      <span>Paper holding</span>
+                      <strong>{activePosition ? `${activePosition.quantity} shares` : 'None'}</strong>
+                    </div>
+                    <div>
+                      <span>Instruction</span>
+                      <strong>Do not reverse short</strong>
+                    </div>
                   </>
                 ) : (
                   <>
-                    <div><span>Watch above</span><strong>{inr(selected.entryLow, 2)}</strong></div>
-                    <div><span>Current price</span><strong>{inr(selected.price, 2)}</strong></div>
-                    <div><span>Blocked by</span><strong>{selectedDecision ? waitReasonCopy(selectedDecision) : 'Confirmation pending'}</strong></div>
-                    <div><span>Action</span><strong>No trade yet</strong></div>
+                    <div>
+                      <span>Watch above</span>
+                      <strong>{inr(selected.entryLow, 2)}</strong>
+                    </div>
+                    <div>
+                      <span>Current price</span>
+                      <strong>{inr(selected.price, 2)}</strong>
+                    </div>
+                    <div>
+                      <span>Blocked by</span>
+                      <strong>{selectedDecision ? waitReasonCopy(selectedDecision) : 'Confirmation pending'}</strong>
+                    </div>
+                    <div>
+                      <span>Action</span>
+                      <strong>No trade yet</strong>
+                    </div>
                   </>
                 )}
               </div>
 
               <div className="thesis-box">
-                <span><Sparkles size={15} /> Why this signal</span>
+                <span>
+                  <Sparkles size={15} /> Why this signal
+                </span>
                 <p>{selected.thesis}</p>
               </div>
-              <div className="invalidation-note"><TriangleAlert size={15} /><span><strong>Invalidation:</strong> {selected.caution}</span></div>
+              <div className="invalidation-note">
+                <TriangleAlert size={15} />
+                <span>
+                  <strong>Invalidation:</strong> {selected.caution}
+                </span>
+              </div>
 
               {selected.action === 'WATCH' ? (
-                <button className="button primary full-width" onClick={() => setToast(`Price alert set for ${selected.symbol}`)}>
+                <button
+                  className="button primary full-width"
+                  onClick={() => setToast(`Price alert set for ${selected.symbol}`)}
+                >
                   <Bell size={16} /> Set confirmation alert
                 </button>
               ) : (
@@ -1099,31 +1203,42 @@ function App() {
                 >
                   <div className="signal-list-top">
                     <span className="stock-monogram">{signal.symbol.slice(0, 2)}</span>
-                    <span className="stock-id"><strong>{signal.symbol}</strong><small>{signal.company}</small></span>
+                    <span className="stock-id">
+                      <strong>{signal.symbol}</strong>
+                      <small>{signal.company}</small>
+                    </span>
                     <SignalBadge action={signal.action} />
                   </div>
                   <div className="signal-price-row">
                     <strong>{inr(signal.price, 2)}</strong>
                     <span className={signal.changePercent >= 0 ? 'text-buy' : 'text-exit'}>
-                      {signal.changePercent >= 0 ? '+' : ''}{signal.changePercent.toFixed(2)}%
+                      {signal.changePercent >= 0 ? '+' : ''}
+                      {signal.changePercent.toFixed(2)}%
                     </span>
                   </div>
                   <div className="micro-chart" aria-hidden="true">
                     {signal.candles.slice(-9).map((candle, index) => {
                       const delta = candle.close - candle.open
                       const magnitude = Math.min(90, 28 + Math.abs(delta / signal.price) * 4200)
-                      return <i key={index} className={delta >= 0 ? 'up' : 'down'} style={{ height: `${magnitude}%` }} />
+                      return (
+                        <i key={index} className={delta >= 0 ? 'up' : 'down'} style={{ height: `${magnitude}%` }} />
+                      )
                     })}
                   </div>
                   <div className="signal-list-footer">
-                    <span>Score <strong>{signal.score}</strong></span>
+                    <span>
+                      Score <strong>{signal.score}</strong>
+                    </span>
                     <span>{signal.horizon}</span>
                     <ChevronRight size={16} />
                   </div>
                 </button>
               ))}
               {filteredSignals.length === 0 && (
-                <div className="empty-search"><Search size={20} /><span>No symbol matches “{searchQuery}”.</span></div>
+                <div className="empty-search">
+                  <Search size={20} />
+                  <span>No symbol matches “{searchQuery}”.</span>
+                </div>
               )}
             </div>
           </section>
@@ -1147,8 +1262,8 @@ function App() {
                 <p>
                   Technical score only (max 60/100) — RSI, EMA 9/21, VWAP and volume z-score from real candles.
                   Market/sector, news, fundamentals and risk-quality evidence (the spec's other 40 points) aren't
-                  included. "Lean" is a ranking, not a gated verdict — the Signals panel above runs this same
-                  technical score through the real BUY/WAIT/EXIT engine (entry gates, a real ATR-based stop, and the
+                  included. "Lean" is a ranking, not a gated verdict — the Signals panel above runs this same technical
+                  score through the real BUY/WAIT/EXIT engine (entry gates, a real ATR-based stop, and the
                   cost-adjusted-edge check) for whichever symbol you select. Updates every 5 minutes during market
                   hours, only on days a connected session exists.
                 </p>
@@ -1195,7 +1310,11 @@ function App() {
                       <span className="screener-score">
                         <strong>{pick.technicalScore.toFixed(1)}</strong>
                         <small>/{pick.technicalScoreMax}</small>
-                        <i><b style={{ width: `${Math.min(100, (pick.technicalScore / pick.technicalScoreMax) * 100)}%` }} /></i>
+                        <i>
+                          <b
+                            style={{ width: `${Math.min(100, (pick.technicalScore / pick.technicalScoreMax) * 100)}%` }}
+                          />
+                        </i>
                       </span>
                       <span>{pick.rsi.toFixed(1)}</span>
                       <span className={pick.volumeZScore >= 0 ? 'text-buy' : 'text-exit'}>
@@ -1268,23 +1387,41 @@ function App() {
 
                 <div className="allocation-table" role="table" aria-label="Suggested equity allocation">
                   <div className="allocation-head" role="row">
-                    <span>Equity</span><span>Plan</span><span>Allocation</span><span>Stop risk</span><span />
+                    <span>Equity</span>
+                    <span>Plan</span>
+                    <span>Allocation</span>
+                    <span>Stop risk</span>
+                    <span />
                   </div>
                   {allocations.map((item) => {
-                    const perShareRisk = Math.max(0, (item.signal.entryLow + item.signal.entryHigh) / 2 - item.signal.stopLoss)
+                    const perShareRisk = Math.max(
+                      0,
+                      (item.signal.entryLow + item.signal.entryHigh) / 2 - item.signal.stopLoss,
+                    )
                     return (
                       <div className="allocation-row" role="row" key={item.signal.symbol}>
                         <span className="allocation-stock">
                           <i className="stock-monogram">{item.signal.symbol.slice(0, 2)}</i>
-                          <span><strong>{item.signal.symbol}</strong><small>{item.signal.sector}</small></span>
+                          <span>
+                            <strong>{item.signal.symbol}</strong>
+                            <small>{item.signal.sector}</small>
+                          </span>
                         </span>
-                        <span className="quantity-cell"><strong>{item.quantity}</strong><small>shares</small></span>
+                        <span className="quantity-cell">
+                          <strong>{item.quantity}</strong>
+                          <small>shares</small>
+                        </span>
                         <span className="amount-cell">
                           <strong>{inr(item.amount)}</strong>
                           <small>{item.percent.toFixed(1)}% of capital</small>
-                          <i><b style={{ width: `${Math.min(100, item.percent)}%` }} /></i>
+                          <i>
+                            <b style={{ width: `${Math.min(100, item.percent)}%` }} />
+                          </i>
                         </span>
-                        <span className="risk-cell"><strong>{inr(perShareRisk * item.quantity)}</strong><small>if stop fills</small></span>
+                        <span className="risk-cell">
+                          <strong>{inr(perShareRisk * item.quantity)}</strong>
+                          <small>if stop fills</small>
+                        </span>
                         <button
                           className="table-action"
                           onClick={() => {
@@ -1299,7 +1436,9 @@ function App() {
                               setReviewChecked(false)
                             }
                           }}
-                        >Review <ChevronRight size={14} /></button>
+                        >
+                          Review <ChevronRight size={14} />
+                        </button>
                       </div>
                     )
                   })}
@@ -1315,9 +1454,18 @@ function App() {
                   )}
                 </div>
                 <div className="allocation-total">
-                  <span><small>Planned in equities</small><strong>{inr(invested)}</strong></span>
-                  <span><small>Whole-share remainder</small><strong>{inr(unallocated)}</strong></span>
-                  <span><small>Estimated fees + slippage</small><strong>≈ {inr(invested * 0.0012)}</strong></span>
+                  <span>
+                    <small>Planned in equities</small>
+                    <strong>{inr(invested)}</strong>
+                  </span>
+                  <span>
+                    <small>Whole-share remainder</small>
+                    <strong>{inr(unallocated)}</strong>
+                  </span>
+                  <span>
+                    <small>Estimated fees + slippage</small>
+                    <strong>≈ {inr(invested * 0.0012)}</strong>
+                  </span>
                 </div>
               </article>
 
@@ -1327,42 +1475,67 @@ function App() {
                     <p className="eyebrow">Before you act</p>
                     <h3>Risk guardrails</h3>
                   </div>
-                  <span className="shield-mark"><ShieldCheck size={21} /></span>
+                  <span className="shield-mark">
+                    <ShieldCheck size={21} />
+                  </span>
                 </div>
                 <div className="risk-gauge-wrap">
                   <div
                     className={riskBreached ? 'risk-gauge risk-gauge-breached' : 'risk-gauge'}
                     style={{ '--risk': `${Math.min(100, riskUsed) * 1.8}deg` } as CSSProperties}
                   >
-                    <div><strong>{riskUsed.toFixed(0)}%</strong><span>budget used</span></div>
+                    <div>
+                      <strong>{riskUsed.toFixed(0)}%</strong>
+                      <span>budget used</span>
+                    </div>
                   </div>
-                  <p>Maximum modeled plan loss<br /><strong>{inr(maxModeledLoss)}</strong> of {inr(riskBudget)}</p>
+                  <p>
+                    Maximum modeled plan loss
+                    <br />
+                    <strong>{inr(maxModeledLoss)}</strong> of {inr(riskBudget)}
+                  </p>
                 </div>
                 <div className="guardrail-list">
-                  <span><Check size={15} /> <b>1.0%</b> daily loss cutoff</span>
-                  <span><Check size={15} /> <b>0.35%</b> risk per setup</span>
-                  <span><Check size={15} /> <b>3</b> positions maximum</span>
-                  <span><Check size={15} /> <b>0×</b> leverage</span>
-                  <span><Check size={15} /> Exit before session close</span>
+                  <span>
+                    <Check size={15} /> <b>1.0%</b> daily loss cutoff
+                  </span>
+                  <span>
+                    <Check size={15} /> <b>0.35%</b> risk per setup
+                  </span>
+                  <span>
+                    <Check size={15} /> <b>3</b> positions maximum
+                  </span>
+                  <span>
+                    <Check size={15} /> <b>0×</b> leverage
+                  </span>
+                  <span>
+                    <Check size={15} /> Exit before session close
+                  </span>
                 </div>
                 {riskBreached && (
                   <div className="risk-callout risk-callout-warning">
                     <TriangleAlert size={15} />
-                    <p><strong>Daily risk budget exceeded.</strong> Modeled plan loss is above the 1% cutoff — reduce capital or wait for a smaller-risk setup before confirming a new buy.</p>
+                    <p>
+                      <strong>Daily risk budget exceeded.</strong> Modeled plan loss is above the 1% cutoff — reduce
+                      capital or wait for a smaller-risk setup before confirming a new buy.
+                    </p>
                   </div>
                 )}
                 {allocationPlan.droppedForPositionCap.length > 0 && (
                   <div className="risk-callout risk-callout-warning">
                     <TriangleAlert size={15} />
                     <p>
-                      <strong>{allocationPlan.droppedForPositionCap.length} eligible setup(s) not funded</strong> by
-                      the 3-position cap: {allocationPlan.droppedForPositionCap.join(', ')}.
+                      <strong>{allocationPlan.droppedForPositionCap.length} eligible setup(s) not funded</strong> by the
+                      3-position cap: {allocationPlan.droppedForPositionCap.join(', ')}.
                     </p>
                   </div>
                 )}
                 <div className="risk-callout">
                   <Info size={15} />
-                  <p>The unallocated remainder is intentional: NSE cash equities trade in whole shares, and every plan must pass the risk cap.</p>
+                  <p>
+                    The unallocated remainder is intentional: NSE cash equities trade in whole shares, and every plan
+                    must pass the risk cap.
+                  </p>
                 </div>
               </aside>
             </div>
@@ -1371,21 +1544,35 @@ function App() {
           <section id="insights" className="anchor-section section-block research-layout">
             <article className="panel factor-panel">
               <div className="panel-header">
-                <div><p className="eyebrow">Explainable signal</p><h2>Evidence for {selected.symbol}</h2></div>
-                <button className="icon-button" aria-label="Signal methodology" onClick={() => setMethodOpen(true)}><CircleHelp size={18} /></button>
+                <div>
+                  <p className="eyebrow">Explainable signal</p>
+                  <h2>Evidence for {selected.symbol}</h2>
+                </div>
+                <button className="icon-button" aria-label="Signal methodology" onClick={() => setMethodOpen(true)}>
+                  <CircleHelp size={18} />
+                </button>
               </div>
               <div className="factor-grid">
                 {selected.factors.map((factor) => (
                   <div className="factor" key={factor.label}>
-                    <span><Glossary label={factor.label} /></span>
+                    <span>
+                      <Glossary label={factor.label} />
+                    </span>
                     <strong className={`factor-${factor.tone}`}>{factor.value}</strong>
-                    <i className={factor.tone}><b /></i>
+                    <i className={factor.tone}>
+                      <b />
+                    </i>
                   </div>
                 ))}
               </div>
               <div className="context-row">
-                <span className="metric-icon blue"><Activity size={17} /></span>
-                <div><small>Market context</small><strong>{selected.catalyst}</strong></div>
+                <span className="metric-icon blue">
+                  <Activity size={17} />
+                </span>
+                <div>
+                  <small>Market context</small>
+                  <strong>{selected.catalyst}</strong>
+                </div>
               </div>
               <button className="method-toggle" onClick={() => setMethodOpen(true)}>
                 View methodology & opposing evidence <ChevronRight size={15} />
@@ -1394,34 +1581,47 @@ function App() {
 
             <article className="panel news-panel">
               <div className="panel-header">
-                <div><p className="eyebrow">Context feed</p><h2>News & market pulse</h2></div>
-                <span className="source-pill"><LockKeyhole size={12} /> Simulated</span>
+                <div>
+                  <p className="eyebrow">Context feed</p>
+                  <h2>News & market pulse</h2>
+                </div>
+                <span className="source-pill">
+                  <LockKeyhole size={12} /> Simulated
+                </span>
               </div>
               <div className="news-list">
                 {newsItems.map((item) => (
                   <div className="news-item" key={`${item.time}-${item.title}`}>
                     <span className={`sentiment sentiment-${item.sentiment.toLowerCase()}`} />
                     <div>
-                      <span className="news-meta">{item.time} · {item.source} <em>{item.sentiment}</em></span>
+                      <span className="news-meta">
+                        {item.time} · {item.source} <em>{item.sentiment}</em>
+                      </span>
                       <strong>{item.title}</strong>
                       <small>{item.related}</small>
                     </div>
                   </div>
                 ))}
               </div>
-              <p className="news-disclaimer">A production feed must show the original publisher link and verified publication time.</p>
+              <p className="news-disclaimer">
+                A production feed must show the original publisher link and verified publication time.
+              </p>
             </article>
 
             <article className="panel decision-explain-panel">
               <div className="explain-header">
                 <div>
                   <p className="eyebrow">Decision trace · model v0.3-demo</p>
-                  <h2>Why {selected.symbol} is {actionLabel[selected.action]}</h2>
+                  <h2>
+                    Why {selected.symbol} is {actionLabel[selected.action]}
+                  </h2>
                   <p>A weighted score ranks the setup; hard safety gates make the final decision.</p>
                 </div>
                 <div className={`decision-result result-${selected.action.toLowerCase()}`}>
                   <span>Final output</span>
-                  <strong><SignalBadge action={selected.action} /> {selected.score}/{TECHNICAL_SCORE_MAX}</strong>
+                  <strong>
+                    <SignalBadge action={selected.action} /> {selected.score}/{TECHNICAL_SCORE_MAX}
+                  </strong>
                 </div>
               </div>
 
@@ -1434,18 +1634,28 @@ function App() {
                   {decisionProfile.components.map((component) => (
                     <div className="score-row" key={component.label}>
                       <div className="score-copy">
-                        <span><strong><Glossary label={component.label} /></strong><em className={`source-key source-${component.source}`}>{component.source}</em></span>
+                        <span>
+                          <strong>
+                            <Glossary label={component.label} />
+                          </strong>
+                          <em className={`source-key source-${component.source}`}>{component.source}</em>
+                        </span>
                         <p>{component.detail}</p>
                       </div>
                       <div className="score-track" aria-hidden="true">
                         <i style={{ width: `${(component.score / component.maxScore) * 100}%` }} />
                       </div>
-                      <span className="score-points"><strong>{component.score}</strong>/{component.maxScore}</span>
+                      <span className="score-points">
+                        <strong>{component.score}</strong>/{component.maxScore}
+                      </span>
                     </div>
                   ))}
                   <div className="score-total">
                     <span>Total evidence score</span>
-                    <strong>{selected.score}<small>/{TECHNICAL_SCORE_MAX}</small></strong>
+                    <strong>
+                      {selected.score}
+                      <small>/{TECHNICAL_SCORE_MAX}</small>
+                    </strong>
                   </div>
                 </div>
 
@@ -1458,7 +1668,12 @@ function App() {
                     {decisionProfile.checks.map((check) => (
                       <div className={check.passed ? 'gate-row passed' : 'gate-row blocked'} key={check.label}>
                         <span className="gate-icon">{check.passed ? <Check size={14} /> : <X size={14} />}</span>
-                        <span><strong><Glossary label={check.label} /></strong><small>{check.detail}</small></span>
+                        <span>
+                          <strong>
+                            <Glossary label={check.label} />
+                          </strong>
+                          <small>{check.detail}</small>
+                        </span>
                         <em>{check.passed ? 'PASS' : 'BLOCK'}</em>
                       </div>
                     ))}
@@ -1484,13 +1699,23 @@ function App() {
                   <div className="peer-list">
                     {decisionProfile.peerMetrics.map((metric) => (
                       <div className="peer-row" key={metric.label}>
-                        <span><strong>{metric.label}</strong><small>{metric.assessment}</small></span>
-                        <div className="percentile-track"><i className={metric.tone} style={{ width: `${metric.percentile}%` }} /></div>
-                        <em>{metric.percentile}<small>th pct</small></em>
+                        <span>
+                          <strong>{metric.label}</strong>
+                          <small>{metric.assessment}</small>
+                        </span>
+                        <div className="percentile-track">
+                          <i className={metric.tone} style={{ width: `${metric.percentile}%` }} />
+                        </div>
+                        <em>
+                          {metric.percentile}
+                          <small>th pct</small>
+                        </em>
                       </div>
                     ))}
                   </div>
-                  <p className="synthetic-label"><TriangleAlert size={13} /> Illustrative peer percentiles—not current company fundamentals.</p>
+                  <p className="synthetic-label">
+                    <TriangleAlert size={13} /> Illustrative peer percentiles—not current company fundamentals.
+                  </p>
                 </div>
               </div>
 
@@ -1534,15 +1759,23 @@ function App() {
                   </div>
                 ) : (
                   <p className="score-disclaimer">
-                    Not available for this symbol right now — no recent corporate action or news article from Upstox
-                    (or the scan ran on Groww, which has no equivalent endpoint).
+                    Not available for this symbol right now — no recent corporate action or news article from Upstox (or
+                    the scan ran on Groww, which has no equivalent endpoint).
                   </p>
                 )}
               </article>
 
               <div className="source-stack-header">
-                <div><h3>Selected closed-beta APIs</h3><p>Use each tester's Upstox OAuth. A public multi-user release requires a separately licensed shared feed.</p></div>
-                <span className="not-connected"><i /> NOT CONNECTED</span>
+                <div>
+                  <h3>Selected closed-beta APIs</h3>
+                  <p>
+                    Use each tester's Upstox OAuth. A public multi-user release requires a separately licensed shared
+                    feed.
+                  </p>
+                </div>
+                <span className="not-connected">
+                  <i /> NOT CONNECTED
+                </span>
               </div>
               <div className="source-stack">
                 {dataSourcePlan.map((source) => (
@@ -1553,7 +1786,11 @@ function App() {
                       {source.key === 'events' && <Bell size={16} />}
                       {source.key === 'fundamentals' && <Gauge size={16} />}
                     </span>
-                    <div><strong>{source.name}</strong><p>{source.role}</p><small>{source.cadence}</small></div>
+                    <div>
+                      <strong>{source.name}</strong>
+                      <p>{source.role}</p>
+                      <small>{source.cadence}</small>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1562,16 +1799,27 @@ function App() {
 
           <section id="history" className="anchor-section section-block">
             <div className="section-heading">
-              <div><p className="eyebrow">Paper portfolio</p><h2>Positions & decision journal</h2></div>
+              <div>
+                <p className="eyebrow">Paper portfolio</p>
+                <h2>Positions & decision journal</h2>
+              </div>
               <span className={totalPnl >= 0 ? 'pnl-pill positive' : 'pnl-pill negative'}>
-                Unrealized P&amp;L {totalPnl >= 0 ? '+' : ''}{inr(totalPnl, 2)}
+                Unrealized P&amp;L {totalPnl >= 0 ? '+' : ''}
+                {inr(totalPnl, 2)}
               </span>
             </div>
             <div className="journal-layout">
               <article className="panel positions-panel">
-                <div className="subpanel-title"><h3>Open positions</h3><span>{positions.length} active</span></div>
+                <div className="subpanel-title">
+                  <h3>Open positions</h3>
+                  <span>{positions.length} active</span>
+                </div>
                 {positions.length === 0 ? (
-                  <div className="empty-state"><CheckCircle2 size={23} /><strong>No open paper positions</strong><p>New paper fills will appear here.</p></div>
+                  <div className="empty-state">
+                    <CheckCircle2 size={23} />
+                    <strong>No open paper positions</strong>
+                    <p>New paper fills will appear here.</p>
+                  </div>
                 ) : (
                   positions.map((position) => {
                     const quote = signals.find((signal) => signal.symbol === position.symbol)
@@ -1580,23 +1828,41 @@ function App() {
                     return (
                       <div className="position-row" key={position.symbol}>
                         <span className="stock-monogram">{position.symbol.slice(0, 2)}</span>
-                        <span><strong>{position.symbol}</strong><small>{position.quantity} shares · avg {inr(position.averagePrice, 2)}</small></span>
-                        <span><small>Live*</small><strong>{inr(currentPrice, 2)}</strong></span>
-                        <span className={pnl >= 0 ? 'text-buy' : 'text-exit'}><small>P&amp;L</small><strong>{pnl >= 0 ? '+' : ''}{inr(pnl, 2)}</strong></span>
-                        <button onClick={() => {
-                          if (quote) {
-                            setSelectedSymbol(quote.symbol)
-                            if (quote.action === 'EXIT') {
-                              const ticket = buildOrderTicket(quote, undefined, position)
-                              if (ticket) {
-                                setOrderTicket(ticket)
-                                setReviewChecked(false)
+                        <span>
+                          <strong>{position.symbol}</strong>
+                          <small>
+                            {position.quantity} shares · avg {inr(position.averagePrice, 2)}
+                          </small>
+                        </span>
+                        <span>
+                          <small>Live*</small>
+                          <strong>{inr(currentPrice, 2)}</strong>
+                        </span>
+                        <span className={pnl >= 0 ? 'text-buy' : 'text-exit'}>
+                          <small>P&amp;L</small>
+                          <strong>
+                            {pnl >= 0 ? '+' : ''}
+                            {inr(pnl, 2)}
+                          </strong>
+                        </span>
+                        <button
+                          onClick={() => {
+                            if (quote) {
+                              setSelectedSymbol(quote.symbol)
+                              if (quote.action === 'EXIT') {
+                                const ticket = buildOrderTicket(quote, undefined, position)
+                                if (ticket) {
+                                  setOrderTicket(ticket)
+                                  setReviewChecked(false)
+                                }
+                              } else {
+                                setToast(`No validated exit setup for ${quote.symbol}`)
                               }
-                            } else {
-                              setToast(`No validated exit setup for ${quote.symbol}`)
                             }
-                          }
-                        }}>Review</button>
+                          }}
+                        >
+                          Review
+                        </button>
                       </div>
                     )
                   })
@@ -1605,24 +1871,57 @@ function App() {
               </article>
 
               <article className="panel activity-panel">
-                <div className="subpanel-title"><h3>Audit trail</h3><span>Model v0.3-demo</span></div>
+                <div className="subpanel-title">
+                  <h3>Audit trail</h3>
+                  <span>Model v0.3-demo</span>
+                </div>
                 <div className="activity-list">
                   {orders.map((order) => (
                     <div className="activity-row" key={order.id}>
-                      <span className={`activity-icon ${order.side.toLowerCase()}`}>{order.side === 'BUY' ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}</span>
-                      <span><strong>{order.side} {order.symbol}</strong><small>{order.quantity} shares at {inr(order.price, 2)}</small></span>
-                      <span><small>{order.createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}</small><em>{order.status}</em></span>
+                      <span className={`activity-icon ${order.side.toLowerCase()}`}>
+                        {order.side === 'BUY' ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
+                      </span>
+                      <span>
+                        <strong>
+                          {order.side} {order.symbol}
+                        </strong>
+                        <small>
+                          {order.quantity} shares at {inr(order.price, 2)}
+                        </small>
+                      </span>
+                      <span>
+                        <small>
+                          {order.createdAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+                        </small>
+                        <em>{order.status}</em>
+                      </span>
                     </div>
                   ))}
                   <div className="activity-row">
-                    <span className="activity-icon scan"><RefreshCw size={15} /></span>
-                    <span><strong>Signal scan completed</strong><small>6 equities screened · 3 passed</small></span>
-                    <span><small>10:42</small><em>Logged</em></span>
+                    <span className="activity-icon scan">
+                      <RefreshCw size={15} />
+                    </span>
+                    <span>
+                      <strong>Signal scan completed</strong>
+                      <small>6 equities screened · 3 passed</small>
+                    </span>
+                    <span>
+                      <small>10:42</small>
+                      <em>Logged</em>
+                    </span>
                   </div>
                   <div className="activity-row">
-                    <span className="activity-icon warning"><TriangleAlert size={15} /></span>
-                    <span><strong>SBIN exit condition</strong><small>Price moved below protective level</small></span>
-                    <span><small>10:41</small><em>Logged</em></span>
+                    <span className="activity-icon warning">
+                      <TriangleAlert size={15} />
+                    </span>
+                    <span>
+                      <strong>SBIN exit condition</strong>
+                      <small>Price moved below protective level</small>
+                    </span>
+                    <span>
+                      <small>10:41</small>
+                      <em>Logged</em>
+                    </span>
                   </div>
                 </div>
               </article>
@@ -1630,8 +1929,14 @@ function App() {
           </section>
 
           <footer className="app-footer">
-            <div><Brand /><span>Research interface · demo build</span></div>
-            <p>Market-linked recommendations can lose capital. No return is assured. Verify price, liquidity, costs and order details before acting. Time-sensitive signals may become stale.</p>
+            <div>
+              <Brand />
+              <span>Research interface · demo build</span>
+            </div>
+            <p>
+              Market-linked recommendations can lose capital. No return is assured. Verify price, liquidity, costs and
+              order details before acting. Time-sensitive signals may become stale.
+            </p>
             <span>Model v0.3-demo · Synthetic dataset</span>
           </footer>
         </div>
@@ -1640,27 +1945,53 @@ function App() {
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
         {navItems.slice(0, 4).map((item) => {
           const Icon = item.icon
-          return <button key={item.id} className={activeNav === item.id ? 'active' : ''} onClick={() => navigateTo(item.id)}><Icon size={19} /><span>{item.label}</span></button>
+          return (
+            <button key={item.id} className={activeNav === item.id ? 'active' : ''} onClick={() => navigateTo(item.id)}>
+              <Icon size={19} />
+              <span>{item.label}</span>
+            </button>
+          )
         })}
       </nav>
 
       {notificationsOpen && (
         <>
-          <button className="drawer-scrim" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications" />
+          <button
+            className="drawer-scrim"
+            onClick={() => setNotificationsOpen(false)}
+            aria-label="Close notifications"
+          />
           <aside className="notification-drawer" aria-label="Notifications">
             <div className="drawer-header">
-              <div><p className="eyebrow">Signal centre</p><h2>Notifications</h2></div>
-              <button className="icon-button" onClick={() => setNotificationsOpen(false)} aria-label="Close notifications"><X size={19} /></button>
+              <div>
+                <p className="eyebrow">Signal centre</p>
+                <h2>Notifications</h2>
+              </div>
+              <button
+                className="icon-button"
+                onClick={() => setNotificationsOpen(false)}
+                aria-label="Close notifications"
+              >
+                <X size={19} />
+              </button>
             </div>
             <div className={alertsPaused ? 'alert-status paused' : 'alert-status'}>
               <span>{alertsPaused ? <Pause size={16} /> : <Bell size={16} />}</span>
-              <div><strong>{alertsPaused ? 'Alerts paused' : 'Alerts are active'}</strong><p>{alertsPaused ? 'No new signals will be surfaced.' : 'Next scan in ' + formatTimer(scanSeconds)}</p></div>
-              <button onClick={() => setAlertsPaused((current) => !current)}>{alertsPaused ? 'Resume' : 'Pause'}</button>
+              <div>
+                <strong>{alertsPaused ? 'Alerts paused' : 'Alerts are active'}</strong>
+                <p>{alertsPaused ? 'No new signals will be surfaced.' : 'Next scan in ' + formatTimer(scanSeconds)}</p>
+              </div>
+              <button onClick={() => setAlertsPaused((current) => !current)}>
+                {alertsPaused ? 'Resume' : 'Pause'}
+              </button>
             </div>
             {resolvedSignalNotifications.length > 0 && (
               <div className={dailySignalPnl >= 0 ? 'signal-pnl-summary positive' : 'signal-pnl-summary negative'}>
                 <span>Signal P&amp;L this session</span>
-                <strong>{dailySignalPnl >= 0 ? '+' : ''}{inr(dailySignalPnl, 2)}</strong>
+                <strong>
+                  {dailySignalPnl >= 0 ? '+' : ''}
+                  {inr(dailySignalPnl, 2)}
+                </strong>
                 <small>{resolvedSignalNotifications.length} resolved · mark-to-market at +5 min</small>
               </div>
             )}
@@ -1687,7 +2018,9 @@ function App() {
                     >
                       <span className={`notification-tone ${tone}`} />
                       <span>
-                        <strong>{notification.symbol} {actionLabel[notification.action]}</strong>
+                        <strong>
+                          {notification.symbol} {actionLabel[notification.action]}
+                        </strong>
                         <p>{notification.detail}</p>
                         <small>
                           {notification.status === 'resolved' && notification.pnl !== undefined
@@ -1705,7 +2038,10 @@ function App() {
             </div>
             <div className="drawer-footnote">
               <ShieldCheck size={16} />
-              <p>Opens the symbol's decision screen. Shadow P&amp;L reflects what a prompt paper order would have earned — it is not applied to your actual paper positions unless you separately confirm an order.</p>
+              <p>
+                Opens the symbol's decision screen. Shadow P&amp;L reflects what a prompt paper order would have earned
+                — it is not applied to your actual paper positions unless you separately confirm an order.
+              </p>
             </div>
           </aside>
         </>
@@ -1726,7 +2062,10 @@ function App() {
               <span className={orderTicket.side === 'SELL' ? 'modal-icon exit' : 'modal-icon'}>
                 {orderTicket.side === 'SELL' ? <ArrowDownRight size={21} /> : <ArrowUpRight size={21} />}
               </span>
-              <div><p className="eyebrow">Simulated execution</p><h2 id="order-title">Review paper {orderTicket.side === 'SELL' ? 'exit' : 'buy'}</h2></div>
+              <div>
+                <p className="eyebrow">Simulated execution</p>
+                <h2 id="order-title">Review paper {orderTicket.side === 'SELL' ? 'exit' : 'buy'}</h2>
+              </div>
               <button
                 className="icon-button"
                 onClick={() => {
@@ -1734,29 +2073,63 @@ function App() {
                   setReviewChecked(false)
                 }}
                 aria-label="Close order review"
-              ><X size={19} /></button>
+              >
+                <X size={19} />
+              </button>
             </div>
             <div className="order-security">
               <span className="stock-monogram">{orderTicket.signal.symbol.slice(0, 2)}</span>
-              <span><strong>{orderTicket.signal.symbol}</strong><small>{orderTicket.signal.company} · NSE</small></span>
+              <span>
+                <strong>{orderTicket.signal.symbol}</strong>
+                <small>{orderTicket.signal.company} · NSE</small>
+              </span>
               <SignalBadge action={orderTicket.signal.action} />
             </div>
             <div className="order-summary-grid">
-              <div><span>Quantity</span><strong>{orderTicket.quantity} shares</strong></div>
-              <div><span>Reference price</span><strong>{inr(orderTicket.price, 2)}</strong></div>
-              <div><span>Order value</span><strong>{inr(orderTicket.quantity * orderTicket.price, 2)}</strong></div>
-              <div><span>{orderTicket.side === 'SELL' ? 'Estimated P&L' : 'Maximum modeled loss'}</span><strong className={orderTicket.side === 'SELL' ? 'text-exit' : ''}>
-                {orderTicket.side === 'SELL' && orderTicket.estimatedPnl !== null
-                  ? inr(orderTicket.estimatedPnl, 2)
-                  : inr(orderTicket.maxLoss, 2)}
-              </strong></div>
+              <div>
+                <span>Quantity</span>
+                <strong>{orderTicket.quantity} shares</strong>
+              </div>
+              <div>
+                <span>Reference price</span>
+                <strong>{inr(orderTicket.price, 2)}</strong>
+              </div>
+              <div>
+                <span>Order value</span>
+                <strong>{inr(orderTicket.quantity * orderTicket.price, 2)}</strong>
+              </div>
+              <div>
+                <span>{orderTicket.side === 'SELL' ? 'Estimated P&L' : 'Maximum modeled loss'}</span>
+                <strong className={orderTicket.side === 'SELL' ? 'text-exit' : ''}>
+                  {orderTicket.side === 'SELL' && orderTicket.estimatedPnl !== null
+                    ? inr(orderTicket.estimatedPnl, 2)
+                    : inr(orderTicket.maxLoss, 2)}
+                </strong>
+              </div>
             </div>
             {orderTicket.side === 'BUY' && (
-              <div className="order-level-line"><span>Protective stop <strong>{inr(orderTicket.signal.stopLoss, 2)}</strong></span><span>Indicative exit <strong>{inr(orderTicket.signal.target, 2)}</strong></span></div>
+              <div className="order-level-line">
+                <span>
+                  Protective stop <strong>{inr(orderTicket.signal.stopLoss, 2)}</strong>
+                </span>
+                <span>
+                  Indicative exit <strong>{inr(orderTicket.signal.target, 2)}</strong>
+                </span>
+              </div>
             )}
-            <div className="paper-warning"><ShieldCheck size={17} /><p><strong>Paper mode only.</strong> This records a simulated fill and never connects to a broker or exchange.</p></div>
+            <div className="paper-warning">
+              <ShieldCheck size={17} />
+              <p>
+                <strong>Paper mode only.</strong> This records a simulated fill and never connects to a broker or
+                exchange.
+              </p>
+            </div>
             <label className="review-check">
-              <input type="checkbox" checked={reviewChecked} onChange={(event) => setReviewChecked(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={reviewChecked}
+                onChange={(event) => setReviewChecked(event.target.checked)}
+              />
               <span>I reviewed quantity, price, stop and modeled risk.</span>
             </label>
             <button
@@ -1772,7 +2145,9 @@ function App() {
                 setOrderTicket(null)
                 setReviewChecked(false)
               }}
-            >Cancel</button>
+            >
+              Cancel
+            </button>
           </section>
         </div>
       )}
@@ -1782,22 +2157,75 @@ function App() {
           <button className="modal-backdrop" onClick={() => setMethodOpen(false)} aria-label="Close methodology" />
           <section className="method-modal" role="dialog" aria-modal="true" aria-labelledby="method-title">
             <div className="modal-header">
-              <span className="modal-icon blue"><Gauge size={21} /></span>
-              <div><p className="eyebrow">Model card</p><h2 id="method-title">How the demo signal works</h2></div>
-              <button className="icon-button" onClick={() => setMethodOpen(false)} aria-label="Close methodology"><X size={19} /></button>
+              <span className="modal-icon blue">
+                <Gauge size={21} />
+              </span>
+              <div>
+                <p className="eyebrow">Model card</p>
+                <h2 id="method-title">How the demo signal works</h2>
+              </div>
+              <button className="icon-button" onClick={() => setMethodOpen(false)} aria-label="Close methodology">
+                <X size={19} />
+              </button>
             </div>
-            <p className="method-intro">Every finalized five-minute candle is scored with information available at that timestamp. A risk gate can turn any score into <strong>WAIT / NO TRADE</strong>.</p>
+            <p className="method-intro">
+              Every finalized five-minute candle is scored with information available at that timestamp. A risk gate can
+              turn any score into <strong>WAIT / NO TRADE</strong>.
+            </p>
             <div className="method-steps">
-              <div><span>01</span><p><strong>Trend & momentum</strong>EMA alignment, RSI, and price versus VWAP — computed from real candles.</p></div>
-              <div><span>02</span><p><strong>Participation</strong>Real volume expansion versus its own recent baseline.</p></div>
-              <div><span>03</span><p><strong>Context check</strong>Real corporate actions and news (Upstox) shown as context — informational only, not scored or vetoed.</p></div>
-              <div><span>04</span><p><strong>Risk & sizing</strong>Whole-share quantity is limited by capital, a real ATR-based stop, and the daily loss budget.</p></div>
+              <div>
+                <span>01</span>
+                <p>
+                  <strong>Trend & momentum</strong>EMA alignment, RSI, and price versus VWAP — computed from real
+                  candles.
+                </p>
+              </div>
+              <div>
+                <span>02</span>
+                <p>
+                  <strong>Participation</strong>Real volume expansion versus its own recent baseline.
+                </p>
+              </div>
+              <div>
+                <span>03</span>
+                <p>
+                  <strong>Context check</strong>Real corporate actions and news (Upstox) shown as context —
+                  informational only, not scored or vetoed.
+                </p>
+              </div>
+              <div>
+                <span>04</span>
+                <p>
+                  <strong>Risk & sizing</strong>Whole-share quantity is limited by capital, a real ATR-based stop, and
+                  the daily loss budget.
+                </p>
+              </div>
             </div>
             <div className="decision-thresholds">
-              <div className="buy"><span>BUY</span><strong>{TECHNICAL_BUY_THRESHOLD}–{TECHNICAL_SCORE_MAX}</strong><small>All required gates pass</small></div>
-              <div className="wait"><span>WAIT</span><strong>{TECHNICAL_WATCH_THRESHOLD}–{TECHNICAL_BUY_THRESHOLD - 1}</strong><small>Or any entry gate fails</small></div>
-              <div className="avoid"><span>AVOID</span><strong>0–{TECHNICAL_WATCH_THRESHOLD - 1}</strong><small>No actionable edge</small></div>
-              <div className="exit"><span>EXIT</span><strong>Stop hit</strong><small>Only against a held long — independent of score</small></div>
+              <div className="buy">
+                <span>BUY</span>
+                <strong>
+                  {TECHNICAL_BUY_THRESHOLD}–{TECHNICAL_SCORE_MAX}
+                </strong>
+                <small>All required gates pass</small>
+              </div>
+              <div className="wait">
+                <span>WAIT</span>
+                <strong>
+                  {TECHNICAL_WATCH_THRESHOLD}–{TECHNICAL_BUY_THRESHOLD - 1}
+                </strong>
+                <small>Or any entry gate fails</small>
+              </div>
+              <div className="avoid">
+                <span>AVOID</span>
+                <strong>0–{TECHNICAL_WATCH_THRESHOLD - 1}</strong>
+                <small>No actionable edge</small>
+              </div>
+              <div className="exit">
+                <span>EXIT</span>
+                <strong>Stop hit</strong>
+                <small>Only against a held long — independent of score</small>
+              </div>
             </div>
             <p className="formula-line">
               Score (max {TECHNICAL_SCORE_MAX}, technical-only) = 25% trend/VWAP + 20% momentum + 15% volume/liquidity —
@@ -1806,15 +2234,31 @@ function App() {
             </p>
             <div className="opposing-evidence">
               <TriangleAlert size={17} />
-              <p><strong>Opposing evidence is required.</strong> For {selected.symbol}: {selected.caution}</p>
+              <p>
+                <strong>Opposing evidence is required.</strong> For {selected.symbol}: {selected.caution}
+              </p>
             </div>
-            <p className="method-legal">This interface uses synthetic data and an unvalidated demonstration model. Production release requires licensed feeds, timestamped audit records, walk-forward testing after all costs, and Indian regulatory review.</p>
-            <button className="button primary full-width" onClick={() => setMethodOpen(false)}>Understood</button>
+            <p className="method-legal">
+              This interface uses synthetic data and an unvalidated demonstration model. Production release requires
+              licensed feeds, timestamped audit records, walk-forward testing after all costs, and Indian regulatory
+              review.
+            </p>
+            <button className="button primary full-width" onClick={() => setMethodOpen(false)}>
+              Understood
+            </button>
           </section>
         </div>
       )}
 
-      {toast && <div className="toast"><CheckCircle2 size={17} /><span>{toast}</span><button onClick={() => setToast(null)} aria-label="Dismiss"><X size={15} /></button></div>}
+      {toast && (
+        <div className="toast">
+          <CheckCircle2 size={17} />
+          <span>{toast}</span>
+          <button onClick={() => setToast(null)} aria-label="Dismiss">
+            <X size={15} />
+          </button>
+        </div>
+      )}
     </div>
   )
 }

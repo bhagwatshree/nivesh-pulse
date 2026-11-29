@@ -57,12 +57,16 @@ async function loadFromGroww(accessToken: string): Promise<LiveIndexQuote[]> {
         label,
         value: quote.lastPrice,
         changePercent:
-          typeof quote.close === 'number' && quote.close > 0 ? ((quote.lastPrice - quote.close) / quote.close) * 100 : null,
+          typeof quote.close === 'number' && quote.close > 0
+            ? ((quote.lastPrice - quote.close) / quote.close) * 100
+            : null,
         source: 'groww' as const,
       }
     }),
   )
-  return results.filter((r): r is PromiseFulfilledResult<LiveIndexQuote> => r.status === 'fulfilled').map((r) => r.value)
+  return results
+    .filter((r): r is PromiseFulfilledResult<LiveIndexQuote> => r.status === 'fulfilled')
+    .map((r) => r.value)
 }
 
 /**
@@ -122,7 +126,8 @@ export function useLiveIndices(upstoxToken: string | null, growwToken: string | 
           setError((current) => current ?? null)
         }
       } catch (err) {
-        if (!cancelled) setError((current) => current ?? (err instanceof Error ? err.message : 'Failed to load live Groww indices.'))
+        if (!cancelled)
+          setError((current) => current ?? (err instanceof Error ? err.message : 'Failed to load live Groww indices.'))
       } finally {
         if (!cancelled) setLoading(false)
       }

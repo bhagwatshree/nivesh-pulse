@@ -4,6 +4,13 @@
 
 import { istDate } from '../src/engine/paperTrader'
 import { PROXY_URL } from './lib/paperStore'
+import { limitedFetch } from '../src/lib/http'
+import { parseUpstream } from '../src/lib/validate'
+import { InternalTokenResponseSchema } from './lib/schemas'
+
+// Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
+const proxyFetch = limitedFetch('proxy', 10000)
+const emailFetch = limitedFetch('email', 15000)
 
 const SECRET = process.env.SCAN_SHARED_SECRET
 const RESEND_API_KEY = process.env.RESEND_API_KEY
@@ -17,9 +24,9 @@ if (!SECRET) {
 }
 
 async function main() {
-  const response = await fetch(`${PROXY_URL}/internal/token`, { headers: { Authorization: `Bearer ${SECRET}` } })
+  const response = await proxyFetch(`${PROXY_URL}/internal/token`, { headers: { Authorization: `Bearer ${SECRET}` } })
   if (!response.ok) throw new Error(`Token check failed: HTTP ${response.status}`)
-  const body = (await response.json()) as { provider: string | null; accessToken: string | null; obtainedAt?: number }
+  const body = parseUpstream(InternalTokenResponseSchema, await response.json(), 'proxy.internal.token')
 
   const today = istDate(new Date())
   const tokenDay = body.obtainedAt ? istDate(new Date(body.obtainedAt)) : null
@@ -36,7 +43,7 @@ async function main() {
     console.error('RESEND_API_KEY is not set — cannot send the alert.')
     process.exit(1)
   }
-  const mail = await fetch('https://api.resend.com/emails', {
+  const mail = await emailFetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({

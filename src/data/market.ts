@@ -1,10 +1,6 @@
 import type { Candle, DecisionProfile, StockSignal } from '../types'
 
-const makeCandles = (
-  base: number,
-  moves: number[],
-  start = 1_250_000,
-): Candle[] => {
+const makeCandles = (base: number, moves: number[], start = 1_250_000): Candle[] => {
   let previous = base
   return moves.map((move, index) => {
     const open = previous
@@ -14,9 +10,10 @@ const makeCandles = (
     const low = +(Math.min(open, close) - spread * 0.75).toFixed(2)
     previous = close
     return {
-      time: `${String(9 + Math.floor((15 + index * 5) / 60)).padStart(2, '0')}:${String(
-        (15 + index * 5) % 60,
-      ).padStart(2, '0')}`,
+      time: `${String(9 + Math.floor((15 + index * 5) / 60)).padStart(2, '0')}:${String((15 + index * 5) % 60).padStart(
+        2,
+        '0',
+      )}`,
       open,
       high,
       low,
@@ -44,8 +41,7 @@ export const signals: StockSignal[] = [
     horizon: '10–25 min',
     riskReward: '1 : 1.7',
     updatedAt: '10:42:15',
-    thesis:
-      'Price reclaimed VWAP with expanding volume while short-term momentum remains below the overbought zone.',
+    thesis: 'Price reclaimed VWAP with expanding volume while short-term momentum remains below the overbought zone.',
     caution: 'Skip if a 5-minute candle closes below VWAP.',
     catalyst: 'Broad energy strength · positive market breadth',
     factors: [
@@ -236,13 +232,55 @@ export const marketIndices = [
 export const decisionProfiles: Record<string, DecisionProfile> = {
   RELIANCE: {
     components: [
-      { label: 'Trend & VWAP', score: 22, maxScore: 25, detail: 'EMA 9 is above EMA 21 and price has reclaimed VWAP.', source: 'market' },
-      { label: 'Momentum', score: 16, maxScore: 20, detail: 'RSI is constructive without entering the overbought veto zone.', source: 'market' },
-      { label: 'Volume & liquidity', score: 13, maxScore: 15, detail: 'Participation is 1.7× baseline with an acceptable modeled spread.', source: 'market' },
-      { label: 'Market & sector', score: 12, maxScore: 15, detail: 'Energy breadth and relative strength are aligned with the setup.', source: 'market' },
-      { label: 'News & events', score: 7, maxScore: 10, detail: 'Positive tagged context; no unresolved high-impact filing.', source: 'news' },
-      { label: 'Peer fundamentals', score: 8, maxScore: 10, detail: 'Profitability and balance-sheet context are above peer median.', source: 'fundamentals' },
-      { label: 'Risk quality', score: 4, maxScore: 5, detail: 'Stop distance and indicative reward pass the plan threshold.', source: 'risk' },
+      {
+        label: 'Trend & VWAP',
+        score: 22,
+        maxScore: 25,
+        detail: 'EMA 9 is above EMA 21 and price has reclaimed VWAP.',
+        source: 'market',
+      },
+      {
+        label: 'Momentum',
+        score: 16,
+        maxScore: 20,
+        detail: 'RSI is constructive without entering the overbought veto zone.',
+        source: 'market',
+      },
+      {
+        label: 'Volume & liquidity',
+        score: 13,
+        maxScore: 15,
+        detail: 'Participation is 1.7× baseline with an acceptable modeled spread.',
+        source: 'market',
+      },
+      {
+        label: 'Market & sector',
+        score: 12,
+        maxScore: 15,
+        detail: 'Energy breadth and relative strength are aligned with the setup.',
+        source: 'market',
+      },
+      {
+        label: 'News & events',
+        score: 7,
+        maxScore: 10,
+        detail: 'Positive tagged context; no unresolved high-impact filing.',
+        source: 'news',
+      },
+      {
+        label: 'Peer fundamentals',
+        score: 8,
+        maxScore: 10,
+        detail: 'Profitability and balance-sheet context are above peer median.',
+        source: 'fundamentals',
+      },
+      {
+        label: 'Risk quality',
+        score: 4,
+        maxScore: 5,
+        detail: 'Stop distance and indicative reward pass the plan threshold.',
+        source: 'risk',
+      },
     ],
     checks: [
       { label: 'Feed freshness', passed: true, detail: 'Synthetic tick age < 3 sec' },
@@ -261,13 +299,55 @@ export const decisionProfiles: Record<string, DecisionProfile> = {
   },
   HDFCBANK: {
     components: [
-      { label: 'Trend & VWAP', score: 20, maxScore: 25, detail: 'Higher lows are holding above VWAP.', source: 'market' },
-      { label: 'Momentum', score: 14, maxScore: 20, detail: 'RSI and short EMA slope are constructive.', source: 'market' },
-      { label: 'Volume & liquidity', score: 10, maxScore: 15, detail: 'Deep liquidity; volume is moderately above baseline.', source: 'market' },
-      { label: 'Market & sector', score: 11, maxScore: 15, detail: 'Private-bank breadth is supportive.', source: 'market' },
-      { label: 'News & events', score: 7, maxScore: 10, detail: 'No adverse tagged event in the active window.', source: 'events' },
-      { label: 'Peer fundamentals', score: 9, maxScore: 10, detail: 'Asset quality and profitability rank well versus private-bank peers.', source: 'fundamentals' },
-      { label: 'Risk quality', score: 5, maxScore: 5, detail: 'Stop and position size fit the risk budget.', source: 'risk' },
+      {
+        label: 'Trend & VWAP',
+        score: 20,
+        maxScore: 25,
+        detail: 'Higher lows are holding above VWAP.',
+        source: 'market',
+      },
+      {
+        label: 'Momentum',
+        score: 14,
+        maxScore: 20,
+        detail: 'RSI and short EMA slope are constructive.',
+        source: 'market',
+      },
+      {
+        label: 'Volume & liquidity',
+        score: 10,
+        maxScore: 15,
+        detail: 'Deep liquidity; volume is moderately above baseline.',
+        source: 'market',
+      },
+      {
+        label: 'Market & sector',
+        score: 11,
+        maxScore: 15,
+        detail: 'Private-bank breadth is supportive.',
+        source: 'market',
+      },
+      {
+        label: 'News & events',
+        score: 7,
+        maxScore: 10,
+        detail: 'No adverse tagged event in the active window.',
+        source: 'events',
+      },
+      {
+        label: 'Peer fundamentals',
+        score: 9,
+        maxScore: 10,
+        detail: 'Asset quality and profitability rank well versus private-bank peers.',
+        source: 'fundamentals',
+      },
+      {
+        label: 'Risk quality',
+        score: 5,
+        maxScore: 5,
+        detail: 'Stop and position size fit the risk budget.',
+        source: 'risk',
+      },
     ],
     checks: [
       { label: 'Feed freshness', passed: true, detail: 'Synthetic tick age < 3 sec' },
@@ -286,13 +366,55 @@ export const decisionProfiles: Record<string, DecisionProfile> = {
   },
   TATAMOTORS: {
     components: [
-      { label: 'Trend & VWAP', score: 18, maxScore: 25, detail: 'Breakout retest remains above VWAP.', source: 'market' },
-      { label: 'Momentum', score: 15, maxScore: 20, detail: 'Momentum is strong but approaching the caution zone.', source: 'market' },
-      { label: 'Volume & liquidity', score: 14, maxScore: 15, detail: 'Breakout volume is 2.1× baseline.', source: 'market' },
-      { label: 'Market & sector', score: 10, maxScore: 15, detail: 'Auto basket relative strength is positive.', source: 'market' },
-      { label: 'News & events', score: 6, maxScore: 10, detail: 'Context is mildly supportive; no verified shock event.', source: 'news' },
-      { label: 'Peer fundamentals', score: 6, maxScore: 10, detail: 'Growth is strong while leverage remains a counterweight.', source: 'fundamentals' },
-      { label: 'Risk quality', score: 2, maxScore: 5, detail: 'Higher volatility sharply limits quantity.', source: 'risk' },
+      {
+        label: 'Trend & VWAP',
+        score: 18,
+        maxScore: 25,
+        detail: 'Breakout retest remains above VWAP.',
+        source: 'market',
+      },
+      {
+        label: 'Momentum',
+        score: 15,
+        maxScore: 20,
+        detail: 'Momentum is strong but approaching the caution zone.',
+        source: 'market',
+      },
+      {
+        label: 'Volume & liquidity',
+        score: 14,
+        maxScore: 15,
+        detail: 'Breakout volume is 2.1× baseline.',
+        source: 'market',
+      },
+      {
+        label: 'Market & sector',
+        score: 10,
+        maxScore: 15,
+        detail: 'Auto basket relative strength is positive.',
+        source: 'market',
+      },
+      {
+        label: 'News & events',
+        score: 6,
+        maxScore: 10,
+        detail: 'Context is mildly supportive; no verified shock event.',
+        source: 'news',
+      },
+      {
+        label: 'Peer fundamentals',
+        score: 6,
+        maxScore: 10,
+        detail: 'Growth is strong while leverage remains a counterweight.',
+        source: 'fundamentals',
+      },
+      {
+        label: 'Risk quality',
+        score: 2,
+        maxScore: 5,
+        detail: 'Higher volatility sharply limits quantity.',
+        source: 'risk',
+      },
     ],
     checks: [
       { label: 'Feed freshness', passed: true, detail: 'Synthetic tick age < 3 sec' },
@@ -311,13 +433,49 @@ export const decisionProfiles: Record<string, DecisionProfile> = {
   },
   INFY: {
     components: [
-      { label: 'Trend & VWAP', score: 13, maxScore: 25, detail: 'Price remains below VWAP despite an improving slope.', source: 'market' },
-      { label: 'Momentum', score: 10, maxScore: 20, detail: 'RSI is neutral and has not confirmed direction.', source: 'market' },
-      { label: 'Volume & liquidity', score: 7, maxScore: 15, detail: 'Liquidity is good but participation is below baseline.', source: 'market' },
+      {
+        label: 'Trend & VWAP',
+        score: 13,
+        maxScore: 25,
+        detail: 'Price remains below VWAP despite an improving slope.',
+        source: 'market',
+      },
+      {
+        label: 'Momentum',
+        score: 10,
+        maxScore: 20,
+        detail: 'RSI is neutral and has not confirmed direction.',
+        source: 'market',
+      },
+      {
+        label: 'Volume & liquidity',
+        score: 7,
+        maxScore: 15,
+        detail: 'Liquidity is good but participation is below baseline.',
+        source: 'market',
+      },
       { label: 'Market & sector', score: 8, maxScore: 15, detail: 'IT basket remains range-bound.', source: 'market' },
-      { label: 'News & events', score: 6, maxScore: 10, detail: 'No negative verified event; no fresh catalyst either.', source: 'news' },
-      { label: 'Peer fundamentals', score: 9, maxScore: 10, detail: 'Margins and balance sheet rank strongly against IT peers.', source: 'fundamentals' },
-      { label: 'Risk quality', score: 5, maxScore: 5, detail: 'Potential risk is acceptable only after entry confirmation.', source: 'risk' },
+      {
+        label: 'News & events',
+        score: 6,
+        maxScore: 10,
+        detail: 'No negative verified event; no fresh catalyst either.',
+        source: 'news',
+      },
+      {
+        label: 'Peer fundamentals',
+        score: 9,
+        maxScore: 10,
+        detail: 'Margins and balance sheet rank strongly against IT peers.',
+        source: 'fundamentals',
+      },
+      {
+        label: 'Risk quality',
+        score: 5,
+        maxScore: 5,
+        detail: 'Potential risk is acceptable only after entry confirmation.',
+        source: 'risk',
+      },
     ],
     checks: [
       { label: 'Feed freshness', passed: true, detail: 'Synthetic tick age < 3 sec' },
@@ -336,13 +494,49 @@ export const decisionProfiles: Record<string, DecisionProfile> = {
   },
   SBIN: {
     components: [
-      { label: 'Bearish trend', score: 22, maxScore: 25, detail: 'Price lost VWAP and the opening-range low.', source: 'market' },
-      { label: 'Downside momentum', score: 16, maxScore: 20, detail: 'RSI and short EMA slope confirm downside pressure.', source: 'market' },
-      { label: 'Sell volume', score: 13, maxScore: 15, detail: 'Selling participation is 1.8× baseline.', source: 'market' },
+      {
+        label: 'Bearish trend',
+        score: 22,
+        maxScore: 25,
+        detail: 'Price lost VWAP and the opening-range low.',
+        source: 'market',
+      },
+      {
+        label: 'Downside momentum',
+        score: 16,
+        maxScore: 20,
+        detail: 'RSI and short EMA slope confirm downside pressure.',
+        source: 'market',
+      },
+      {
+        label: 'Sell volume',
+        score: 13,
+        maxScore: 15,
+        detail: 'Selling participation is 1.8× baseline.',
+        source: 'market',
+      },
       { label: 'Market & sector', score: 12, maxScore: 15, detail: 'PSU-bank breadth is weak.', source: 'market' },
-      { label: 'News & events', score: 5, maxScore: 10, detail: 'No positive catalyst offsets the technical break.', source: 'news' },
-      { label: 'Peer fundamentals', score: 7, maxScore: 10, detail: 'Longer-term peer context is healthy but cannot cancel the stop.', source: 'fundamentals' },
-      { label: 'Capital protection', score: 4, maxScore: 5, detail: 'Exit limits modeled damage; opening a short is prohibited.', source: 'risk' },
+      {
+        label: 'News & events',
+        score: 5,
+        maxScore: 10,
+        detail: 'No positive catalyst offsets the technical break.',
+        source: 'news',
+      },
+      {
+        label: 'Peer fundamentals',
+        score: 7,
+        maxScore: 10,
+        detail: 'Longer-term peer context is healthy but cannot cancel the stop.',
+        source: 'fundamentals',
+      },
+      {
+        label: 'Capital protection',
+        score: 4,
+        maxScore: 5,
+        detail: 'Exit limits modeled damage; opening a short is prohibited.',
+        source: 'risk',
+      },
     ],
     checks: [
       { label: 'Feed freshness', passed: true, detail: 'Synthetic tick age < 3 sec' },
@@ -361,13 +555,43 @@ export const decisionProfiles: Record<string, DecisionProfile> = {
   },
   ASIANPAINT: {
     components: [
-      { label: 'Trend & VWAP', score: 11, maxScore: 25, detail: 'Price is flat around VWAP without direction.', source: 'market' },
+      {
+        label: 'Trend & VWAP',
+        score: 11,
+        maxScore: 25,
+        detail: 'Price is flat around VWAP without direction.',
+        source: 'market',
+      },
       { label: 'Momentum', score: 10, maxScore: 20, detail: 'RSI is neutral.', source: 'market' },
-      { label: 'Volume & liquidity', score: 6, maxScore: 15, detail: 'Volume is only 0.6× baseline.', source: 'market' },
-      { label: 'Market & sector', score: 8, maxScore: 15, detail: 'Consumer basket offers no relative-strength edge.', source: 'market' },
+      {
+        label: 'Volume & liquidity',
+        score: 6,
+        maxScore: 15,
+        detail: 'Volume is only 0.6× baseline.',
+        source: 'market',
+      },
+      {
+        label: 'Market & sector',
+        score: 8,
+        maxScore: 15,
+        detail: 'Consumer basket offers no relative-strength edge.',
+        source: 'market',
+      },
       { label: 'News & events', score: 5, maxScore: 10, detail: 'No material verified catalyst.', source: 'events' },
-      { label: 'Peer fundamentals', score: 8, maxScore: 10, detail: 'Profitability is strong; valuation is the main counterweight.', source: 'fundamentals' },
-      { label: 'Risk quality', score: 4, maxScore: 5, detail: 'Risk can be defined, but there is no valid entry.', source: 'risk' },
+      {
+        label: 'Peer fundamentals',
+        score: 8,
+        maxScore: 10,
+        detail: 'Profitability is strong; valuation is the main counterweight.',
+        source: 'fundamentals',
+      },
+      {
+        label: 'Risk quality',
+        score: 4,
+        maxScore: 5,
+        detail: 'Risk can be defined, but there is no valid entry.',
+        source: 'risk',
+      },
     ],
     checks: [
       { label: 'Feed freshness', passed: true, detail: 'Synthetic tick age < 3 sec' },

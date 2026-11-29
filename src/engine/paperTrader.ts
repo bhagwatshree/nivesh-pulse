@@ -192,7 +192,12 @@ export function ratioVeto(ratios: KeyRatio[] | undefined): string | null {
 
 // ------------------------------------------------------- net-profit math
 
-export function netPnl(entry: number, exit: number, qty: number, rates: CostRates): { gross: number; costs: CostBreakdown; net: number } {
+export function netPnl(
+  entry: number,
+  exit: number,
+  qty: number,
+  rates: CostRates,
+): { gross: number; costs: CostBreakdown; net: number } {
   const gross = (exit - entry) * qty
   const costs = roundTripCosts(entry, exit, qty, rates)
   return { gross, costs, net: gross - costs.total }
@@ -229,7 +234,8 @@ export interface Candidate {
   score: number
 }
 
-const NEGATIVE_NEWS = /\b(fraud|probe|raid|raided|downgrade[sd]?|penalt(y|ies)|resign(s|ed|ation)?|ban(ned)?|default(s|ed)?|plunge[sd]?|slump(s|ed)?|crash(es|ed)?|investigation|sebi (order|notice)|show[- ]cause|loss widens|profit (falls|drops|slumps)|cbi|enforcement directorate)\b/i
+const NEGATIVE_NEWS =
+  /\b(fraud|probe|raid|raided|downgrade[sd]?|penalt(y|ies)|resign(s|ed|ation)?|ban(ned)?|default(s|ed)?|plunge[sd]?|slump(s|ed)?|crash(es|ed)?|investigation|sebi (order|notice)|show[- ]cause|loss widens|profit (falls|drops|slumps)|cbi|enforcement directorate)\b/i
 
 /** Veto: any negative-keyword headline from the last 24h. Returns the headline, or null. */
 export function newsVeto(articles: NewsArticle[] | undefined, nowMs: number): string | null {
@@ -332,7 +338,13 @@ export interface TickInput {
   standAside: string | null
 }
 
-function closeTrade(pos: PaperPosition, exitPrice: number, exitTime: string, reason: ExitReason, rates: CostRates): PaperTrade {
+function closeTrade(
+  pos: PaperPosition,
+  exitPrice: number,
+  exitTime: string,
+  reason: ExitReason,
+  rates: CostRates,
+): PaperTrade {
   const { gross, costs, net } = netPnl(pos.entryPrice, exitPrice, pos.qty, rates)
   return {
     symbol: pos.symbol,
@@ -494,7 +506,16 @@ export interface BookSummary {
 }
 
 export function summarizeBook(book: PaperBook, netTargetPct: number): BookSummary {
-  const zero: CostBreakdown = { brokerage: 0, stt: 0, exchangeTxn: 0, sebiFees: 0, gst: 0, stampDuty: 0, slippage: 0, total: 0 }
+  const zero: CostBreakdown = {
+    brokerage: 0,
+    stt: 0,
+    exchangeTxn: 0,
+    sebiFees: 0,
+    gst: 0,
+    stampDuty: 0,
+    slippage: 0,
+    total: 0,
+  }
   const costs = { ...zero }
   let grossPnl = 0
   let net = 0

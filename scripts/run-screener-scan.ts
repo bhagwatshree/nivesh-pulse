@@ -9,7 +9,12 @@
 // cleanly (not an error) when the market is closed or no session token is
 // available today — both are expected, ordinary conditions, not failures.
 
-import { computeATR, computeTechnicalScore, TECHNICAL_BUY_THRESHOLD, TECHNICAL_WATCH_THRESHOLD } from '../src/engine/technicals'
+import {
+  computeATR,
+  computeTechnicalScore,
+  TECHNICAL_BUY_THRESHOLD,
+  TECHNICAL_WATCH_THRESHOLD,
+} from '../src/engine/technicals'
 import { isNseMarketOpen } from '../src/lib/marketHours'
 import { mapCandleResponse, mapQuoteResponse } from '../src/data/upstox/mappers'
 import { mapGrowwCandleResponse } from '../src/data/groww/mappers'
@@ -33,6 +38,15 @@ import {
 import type { KeyRatio } from '../src/engine/paperTrader'
 import { fetchMacroHeadlines } from './lib/macroNews'
 import { loadPaper, savePaper, type DayRecord } from './lib/paperStore'
+import { limitedFetch } from '../src/lib/http'
+import { parseUpstream } from '../src/lib/validate'
+import { UpstoxCorporateActionsSchema, UpstoxKeyRatiosSchema, UpstoxNewsSchema } from '../src/data/upstox/schemas'
+import { InternalTokenResponseSchema } from './lib/schemas'
+
+// Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
+const proxyFetch = limitedFetch('proxy', 10000)
+const upstoxFetch = limitedFetch('upstox', 8000)
+const growwFetch = limitedFetch('groww', 8000)
 
 const PROXY_URL = process.env.PROXY_URL ?? 'https://nivesh-pulse-upstox-proxy.bhagwatshree.workers.dev'
 const SCAN_SHARED_SECRET = process.env.SCAN_SHARED_SECRET
@@ -53,11 +67,11 @@ interface TokenResponse {
 }
 
 async function getToken(): Promise<TokenResponse> {
-  const response = await fetch(`${PROXY_URL}/internal/token`, {
+  const response = await proxyFetch(`${PROXY_URL}/internal/token`, {
     headers: { Authorization: `Bearer ${SCAN_SHARED_SECRET}` },
   })
   if (!response.ok) throw new Error(`Failed to fetch token: HTTP ${response.status}`)
-  return response.json() as Promise<TokenResponse>
+  return parseUpstream(InternalTokenResponseSchema, await response.json(), 'proxy.internal.token')
 }
 
 async function fetchUpstoxCandles(instrumentKey: string, accessToken: string): Promise<Candle[]> {
@@ -65,7 +79,7 @@ async function fetchUpstoxCandles(instrumentKey: string, accessToken: string): P
   // script runs server-side (GitHub Actions), so the CORS restriction the
   // proxy exists to work around for browsers doesn't apply here.
   const url = `https://api.upstox.com/v3/historical-candle/intraday/${encodeURIComponent(instrumentKey)}/minutes/5`
-  const response = await fetch(url, {
+  const response = await upstoxFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
   })
   if (!response.ok) throw new Error(`Upstox candles HTTP ${response.status}`)
@@ -81,15 +95,11 @@ async function fetchUpstoxCandles(instrumentKey: string, accessToken: string): P
  */
 async function fetchQuotesBatch(instrumentKeys: string[], accessToken: string) {
   const url = `https://api.upstox.com/v2/market-quote/quotes?instrument_key=${encodeURIComponent(instrumentKeys.join(','))}`
-  const response = await fetch(url, {
+  const response = await upstoxFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
   })
   if (!response.ok) throw new Error(`Upstox quotes HTTP ${response.status}`)
   return mapQuoteResponse(await response.json())
-}
-
-interface UpstoxCorporateActionsResponse {
-  data?: { name: string; expiry_date: string; amount: number | null; ratio: string | null }[]
 }
 
 /**
@@ -99,11 +109,11 @@ interface UpstoxCorporateActionsResponse {
  */
 async function fetchCorporateActions(isin: string, accessToken: string): Promise<CorporateAction[]> {
   const url = `https://api.upstox.com/v2/fundamentals/${encodeURIComponent(isin)}/corporate-actions`
-  const response = await fetch(url, {
+  const response = await upstoxFetch(url, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
   })
   if (!response.ok) throw new Error(`Upstox corporate-actions HTTP ${response.status}`)
-  const body = (await response.json()) as UpstoxCorporateActionsResponse
+  const body = parseUpstream(UpstoxCorporateActionsSchema, await response.json(), 'upstream.upstox.corporateActions')
   return (body.data ?? []).map((event) => ({
     name: event.name,
     expiryDate: event.expiry_date,
@@ -112,24 +122,15 @@ async function fetchCorporateActions(isin: string, accessToken: string): Promise
   }))
 }
 
-interface UpstoxKeyRatiosResponse {
-  data?: { name: string; company_value: string; sector_value: string }[]
-}
-
 /** Upstox Key Ratios API: P/E, P/B, ROA, ROE, ROCE, EV/EBITDA vs sector. */
 async function fetchKeyRatios(isin: string, accessToken: string): Promise<KeyRatio[]> {
   const url = `https://api.upstox.com/v2/fundamentals/${encodeURIComponent(isin)}/key-ratios`
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' } })
+  const response = await upstoxFetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+  })
   if (!response.ok) throw new Error(`Upstox key-ratios HTTP ${response.status}`)
-  const body = (await response.json()) as UpstoxKeyRatiosResponse
+  const body = parseUpstream(UpstoxKeyRatiosSchema, await response.json(), 'upstream.upstox.keyRatios')
   return (body.data ?? []).map((r) => ({ name: r.name, companyValue: r.company_value, sectorValue: r.sector_value }))
-}
-
-interface UpstoxNewsResponse {
-  data?: Record<
-    string,
-    { heading: string; summary: string; article_link: string; published_time: number }[]
-  >
 }
 
 /**
@@ -138,16 +139,13 @@ interface UpstoxNewsResponse {
  * row, for which no adequate free source otherwise exists. Past 7 days
  * only, up to 30 instrument keys per call.
  */
-async function fetchNewsBatch(
-  instrumentKeys: string[],
-  accessToken: string,
-): Promise<Record<string, NewsArticle[]>> {
+async function fetchNewsBatch(instrumentKeys: string[], accessToken: string): Promise<Record<string, NewsArticle[]>> {
   const params = new URLSearchParams({ category: 'instrument_keys', instrument_keys: instrumentKeys.join(',') })
-  const response = await fetch(`https://api.upstox.com/v2/news?${params.toString()}`, {
+  const response = await upstoxFetch(`https://api.upstox.com/v2/news?${params.toString()}`, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
   })
   if (!response.ok) throw new Error(`Upstox news HTTP ${response.status}`)
-  const body = (await response.json()) as UpstoxNewsResponse
+  const body = parseUpstream(UpstoxNewsSchema, await response.json(), 'upstream.upstox.news')
   const out: Record<string, NewsArticle[]> = {}
   for (const [instrumentKey, articles] of Object.entries(body.data ?? {})) {
     out[instrumentKey] = articles.map((article) => ({
@@ -171,7 +169,7 @@ async function fetchGrowwCandlesDirect(growwSymbol: string, accessToken: string)
     end_time: formatIstDateTime(end),
     candle_interval: '5minute',
   })
-  const response = await fetch(`https://api.groww.in/v1/historical/candles?${params.toString()}`, {
+  const response = await growwFetch(`https://api.groww.in/v1/historical/candles?${params.toString()}`, {
     headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json', 'X-API-VERSION': '1.0' },
   })
   if (!response.ok) throw new Error(`Groww candles HTTP ${response.status}`)
@@ -227,7 +225,9 @@ const PAPER_CAPITALS = (process.env.PAPER_CAPITALS ?? '10000,20000,50000')
 
 const paperPolicy: PaperPolicy = {
   ...DEFAULT_PAPER_POLICY,
-  netTargetPct: process.env.NET_TARGET_PCT ? Number(process.env.NET_TARGET_PCT) / 100 : DEFAULT_PAPER_POLICY.netTargetPct,
+  netTargetPct: process.env.NET_TARGET_PCT
+    ? Number(process.env.NET_TARGET_PCT) / 100
+    : DEFAULT_PAPER_POLICY.netTargetPct,
 }
 
 async function runPaperTrader(
@@ -251,8 +251,14 @@ async function runPaperTrader(
     const history = (await loadPaper<DayRecord[]>('history', secret)) ?? []
     if (!history.some((d) => d.date === state!.date)) {
       history.push({
-        date: state.date, ticks: state.ticks, firstTickAt: state.firstTickAt, lastTickAt: state.lastTickAt,
-        macroLevel: state.macro?.level ?? null, summaries: [], books: state.books, reported: false,
+        date: state.date,
+        ticks: state.ticks,
+        firstTickAt: state.firstTickAt,
+        lastTickAt: state.lastTickAt,
+        macroLevel: state.macro?.level ?? null,
+        summaries: [],
+        books: state.books,
+        reported: false,
       })
       await savePaper('history', history, secret)
     }
@@ -289,9 +295,18 @@ async function runPaperTrader(
   for (const [symbol, info] of entries) {
     const candles = candlesBySymbol[symbol]
     if (!candles) continue
-    const { candidate, reason } = buildCandidate(symbol, info.name, candles, nowHHMM, newsBySymbol[symbol], now.getTime(), state.ratios[symbol])
+    const { candidate, reason } = buildCandidate(
+      symbol,
+      info.name,
+      candles,
+      nowHHMM,
+      newsBySymbol[symbol],
+      now.getTime(),
+      state.ratios[symbol],
+    )
     if (candidate) candidates.push(candidate)
-    else if (reason?.startsWith('negative news') || reason?.startsWith('weak fundamentals')) skipped.push(`${symbol}: ${reason}`)
+    else if (reason?.startsWith('negative news') || reason?.startsWith('weak fundamentals'))
+      skipped.push(`${symbol}: ${reason}`)
   }
 
   const standAside = standAsideReason(state.macro, [...changePercentBySymbol.values()])
@@ -311,7 +326,9 @@ async function runPaperTrader(
   await savePaper('state', state, secret)
   const open = Object.values(state.books).reduce((n, b) => n + b.open.length, 0)
   const closed = Object.values(state.books).reduce((n, b) => n + b.closed.length, 0)
-  console.log(`Paper trader: ${candidates.length} candidates, ${open} open, ${closed} closed across ${PAPER_CAPITALS.length} books.`)
+  console.log(
+    `Paper trader: ${candidates.length} candidates, ${open} open, ${closed} closed across ${PAPER_CAPITALS.length} books.`,
+  )
 }
 
 async function main() {
@@ -352,7 +369,9 @@ async function main() {
         }
       }
     } catch (err) {
-      console.warn(`Quotes batch failed (day change % will be unavailable): ${err instanceof Error ? err.message : err}`)
+      console.warn(
+        `Quotes batch failed (day change % will be unavailable): ${err instanceof Error ? err.message : err}`,
+      )
     }
   }
 
@@ -389,7 +408,9 @@ async function main() {
         emaSlow: Math.round(score.emaSlow * 100) / 100,
         vwap: Math.round(score.vwap * 100) / 100,
         atr: atr !== null ? Math.round(atr * 100) / 100 : null,
-        changePercent: changePercentBySymbol.has(symbol) ? Math.round(changePercentBySymbol.get(symbol)! * 100) / 100 : null,
+        changePercent: changePercentBySymbol.has(symbol)
+          ? Math.round(changePercentBySymbol.get(symbol)! * 100) / 100
+          : null,
       })
 
       if (provider === 'upstox' && info.isin) {
@@ -444,7 +465,7 @@ async function main() {
     newsBySymbol,
   }
 
-  const publishResponse = await fetch(`${PROXY_URL}/internal/screener`, {
+  const publishResponse = await proxyFetch(`${PROXY_URL}/internal/screener`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SCAN_SHARED_SECRET}` },
     body: JSON.stringify(payload),

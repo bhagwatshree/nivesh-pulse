@@ -19,11 +19,14 @@ const WANTED = {
   'INDIA VIX': ['INDIA VIX', 'INDIAVIX'],
 }
 
-const upstoxRes = await fetch(UPSTOX_SOURCE)
+// Hard limit on every download (spec 002, contracts/outbound-call-policy.md).
+const DOWNLOAD_TIMEOUT_MS = 60_000
+
+const upstoxRes = await fetch(UPSTOX_SOURCE, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
 if (!upstoxRes.ok) throw new Error(`Failed to fetch Upstox instrument master: ${upstoxRes.status}`)
 const upstoxInstruments = JSON.parse(gunzipSync(Buffer.from(await upstoxRes.arrayBuffer())).toString('utf8'))
 
-const growwRes = await fetch(GROWW_SOURCE)
+const growwRes = await fetch(GROWW_SOURCE, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
 if (!growwRes.ok) throw new Error(`Failed to fetch Groww instrument master: ${growwRes.status}`)
 const growwCsv = await growwRes.text()
 const [growwHeaderLine, ...growwLines] = growwCsv.split('\n')
@@ -35,7 +38,12 @@ for (const [label, [upstoxSymbol, growwSymbol]] of Object.entries(WANTED)) {
   const upstoxMatch = upstoxInstruments.find((d) => d.segment === 'NSE_INDEX' && d.trading_symbol === upstoxSymbol)
   const growwMatch = growwLines
     .map((line) => line.split(','))
-    .find((row) => growwCol(row, 'exchange') === 'NSE' && growwCol(row, 'instrument_type') === 'IDX' && growwCol(row, 'trading_symbol') === growwSymbol)
+    .find(
+      (row) =>
+        growwCol(row, 'exchange') === 'NSE' &&
+        growwCol(row, 'instrument_type') === 'IDX' &&
+        growwCol(row, 'trading_symbol') === growwSymbol,
+    )
 
   if (!upstoxMatch) console.warn(`WARNING: no Upstox index found for ${label} (looked up as ${upstoxSymbol})`)
   if (!growwMatch) console.warn(`WARNING: no Groww index found for ${label} (looked up as ${growwSymbol})`)

@@ -1,3 +1,7 @@
+import { limitedFetch } from '../../lib/http'
+
+// Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
+const growwFetch = limitedFetch('groww', 8000)
 // Fetch wrappers for the Groww passthrough routes on server/upstox-proxy.
 // Unlike the Upstox client, there's no client secret involved anywhere in
 // this path — the caller supplies a token they generated themselves from
@@ -32,7 +36,7 @@ export async function fetchGrowwQuote(
   segment = 'CASH',
 ): Promise<unknown> {
   const url = `${proxyUrl}/groww/quote?exchange=${encodeURIComponent(exchange)}&segment=${encodeURIComponent(segment)}&trading_symbol=${encodeURIComponent(growwTradingSymbol)}`
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } })
+  const response = await growwFetch(url, { headers: { Authorization: `Bearer ${accessToken}` } })
   return parseJsonOrThrow(response, 'Groww quote fetch')
 }
 
@@ -54,7 +58,7 @@ export async function fetchGrowwCandles(
     end_time: endTime,
     candle_interval: candleInterval,
   })
-  const response = await fetch(`${proxyUrl}/groww/candles?${params.toString()}`, {
+  const response = await growwFetch(`${proxyUrl}/groww/candles?${params.toString()}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   })
   return parseJsonOrThrow(response, 'Groww candle fetch')

@@ -27,7 +27,10 @@ const WANTED = {
   ASIANPAINT: 'ASIANPAINT',
 }
 
-const res = await fetch(SOURCE_URL)
+// Hard limit on every download (spec 002, contracts/outbound-call-policy.md).
+const DOWNLOAD_TIMEOUT_MS = 60_000
+
+const res = await fetch(SOURCE_URL, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
 if (!res.ok) throw new Error(`Failed to fetch instrument master: ${res.status}`)
 const gz = Buffer.from(await res.arrayBuffer())
 const instruments = JSON.parse(gunzipSync(gz).toString('utf8'))

@@ -20,7 +20,10 @@ const WANTED = {
   ASIANPAINT: 'ASIANPAINT',
 }
 
-const res = await fetch(SOURCE_URL)
+// Hard limit on every download (spec 002, contracts/outbound-call-policy.md).
+const DOWNLOAD_TIMEOUT_MS = 60_000
+
+const res = await fetch(SOURCE_URL, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) })
 if (!res.ok) throw new Error(`Failed to fetch Groww instrument master: ${res.status}`)
 const csv = await res.text()
 const [headerLine, ...lines] = csv.split('\n')
@@ -31,7 +34,12 @@ const resolved = {}
 for (const [ourSymbol, growwTradingSymbol] of Object.entries(WANTED)) {
   const match = lines
     .map((line) => line.split(','))
-    .find((row) => col(row, 'exchange') === 'NSE' && col(row, 'segment') === 'CASH' && col(row, 'trading_symbol') === growwTradingSymbol)
+    .find(
+      (row) =>
+        col(row, 'exchange') === 'NSE' &&
+        col(row, 'segment') === 'CASH' &&
+        col(row, 'trading_symbol') === growwTradingSymbol,
+    )
   if (!match) {
     console.warn(`WARNING: no Groww instrument found for ${ourSymbol} (looked up as ${growwTradingSymbol})`)
     continue

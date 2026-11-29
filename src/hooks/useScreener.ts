@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { growwConfig } from '../config/groww'
 import { upstoxConfig } from '../config/upstox'
 import type { CorporateAction, NewsArticle } from '../types'
+import { limitedFetch } from '../lib/http'
+
+// Every outbound call has a hard limit (spec 002, contracts/outbound-call-policy.md).
+const proxyFetch = limitedFetch('proxy', 10000)
 
 const REFRESH_MS = 60_000
 
@@ -64,10 +68,11 @@ export function useScreener(): UseScreenerResult {
     if (!proxyUrl) return
 
     let cancelled = false
+    const controller = new AbortController()
     const load = async () => {
       setLoading(true)
       try {
-        const response = await fetch(`${proxyUrl}/screener/latest`)
+        const response = await proxyFetch(`${proxyUrl}/screener/latest`, { signal: controller.signal })
         if (!response.ok) throw new Error(`HTTP ${response.status}`)
         const data = (await response.json()) as ScreenerResult
         if (!cancelled) {
@@ -85,6 +90,7 @@ export function useScreener(): UseScreenerResult {
     const timer = window.setInterval(load, REFRESH_MS)
     return () => {
       cancelled = true
+      controller.abort()
       window.clearInterval(timer)
     }
   }, [])
