@@ -15,7 +15,11 @@
 - Q: How should the system choose "the best stock" each morning before 09:15? → A: Rank the Nifty 50 using only the previous trading day's completed data and the existing technical score, then skip any stock with a serious negative overnight headline and take the next-ranked stock. Ties are broken by a fixed, recorded rule.
 - Q: What price should the simulated buy at 09:15 and sell at 15:30 use? → A: The opening price (first 5-minute bar) and the closing price (last 5-minute bar), each worsened by a stated slippage allowance (buy a little higher, sell a little lower).
 - Q: Should a trading day with no trade count towards the 100 days? → A: No. Only completed trades count, so the pass mark is always judged on at least 100 real trades; no-trade days are still recorded with a reason and reported.
-- Q: What should the "holding the Nifty" comparison measure? → A: The Nifty 50 index moving from the 09:15 open to the 15:30 close, summed over the same traded days, so both sides are exposed to the same hours. The pass mark requires beating this comparison.
+- Q: What should the "holding the Nifty" comparison measure? → A: The Nifty 50 index moving from the 09:15 open to the 15:30 close, summed over the same traded days, so both sides are exposed to the same hours. The pass mark requires beating this comparison. *(Amended 2026-11-30: the hours are now 09:15 to 15:15, see below.)*
+
+### Amendment 2026-11-30 (before the start date was set; no trade has been counted)
+
+- Q: Should the entry and the exit be recorded as they happen, and when is the position closed? → A: Yes. The entry is recorded about 09:20 IST, as soon as the first 5-minute bar is complete. The exit is recorded about 15:17 IST: the stop if the price reached it, otherwise the close of the 15:10 bar (the bar that ends at 15:15). The position is therefore closed before the 15:15 to 15:20 window in which brokers square off intraday positions, which models real trading better than selling at 15:30. This replaces the earlier exit at the close of the last bar (15:25 to 15:30). The Nifty comparison uses the same hours (09:15 open to the 15:15 close of the 15:10 bar). Each stored entry and exit is written once and never changed, like every other record; the daily settlement uses them, and works out any that is missing from the day's candles by the same rules and marks the trade as settled-later.
 - Q: How much of the ₹20,000 should each daily trade use, and should it have a stop? → A: Up to 40% of the evaluation capital (the cap the existing trader already uses), with a protective stop 2% below the entry price; if the stop is not reached the position is sold at the close. This keeps a bad day near 0.8% of capital plus costs, so the 1% worst-day pass mark is achievable.
 - Q: What counts as a "serious negative overnight headline" that makes the system skip a stock? → A: The existing keyword rule: a headline from the last 24 hours matching the rule the paper trader already applies (words such as fraud, probe, downgrade, penalty, default, resignation, regulator notice).
 
@@ -25,7 +29,7 @@ The only user is the owner, a retail trader trading their own account. No real m
 
 ### User Story 1 - A mocked trade is recorded every trading day (Priority: P1)
 
-Each trading day, before the market opens, one stock from the Nifty 50 is chosen as that day's "best stock". The system then simulates buying it at the 09:15 IST opening price and selling it at the 15:30 IST closing price, with the owner's evaluation capital, and records the day as an intraday transaction: stock, quantity, prices and times, every cost, gross result and net result. Nothing is left open overnight.
+Each trading day, before the market opens, one stock from the Nifty 50 is chosen as that day's "best stock". The system then simulates buying it at the 09:15 IST opening price and selling it at the close of the 15:10 bar (15:15 IST), with the owner's evaluation capital, and records the day as an intraday transaction: stock, quantity, prices and times, every cost, gross result and net result. Nothing is left open overnight.
 
 **Why this priority**: Without a complete daily record there is no evaluation. This is the minimum that produces evidence.
 
@@ -33,7 +37,7 @@ Each trading day, before the market opens, one stock from the Nifty 50 is chosen
 
 **Acceptance Scenarios**:
 
-1. **Given** a normal trading day on which the stop is not reached, **When** the day ends, **Then** one trade is recorded with entry at the 09:15 opening price, exit at the 15:30 closing price, whole shares only using at most 40% of the evaluation capital, and no position remains open.
+1. **Given** a normal trading day on which the stop is not reached, **When** the day ends, **Then** one trade is recorded with entry at the 09:15 opening price, exit at the close of the 15:10 bar (15:15 IST), whole shares only using at most 40% of the evaluation capital, and no position remains open.
 2. **Given** a recorded trade, **When** the owner views it, **Then** it shows quantity, entry and exit price and time, each cost item, gross profit or loss, and net profit or loss after costs.
 3. **Given** the chosen stock costs more than the 40% allocation for even one share, **When** the day is processed, **Then** no trade is recorded for that day and the reason is shown.
 4. **Given** the exchange is closed (weekend or holiday), **When** the day passes, **Then** a weekend has no record and a holiday is recorded as closed, and neither counts towards the evaluation length.
@@ -124,7 +128,7 @@ Until the owner records the brokerage plan and charges they actually pay, every 
 - **FR-001**: Each exchange trading day, the system MUST choose exactly one stock from the Nifty 50 before the market opens, using only information available before the open, or record that no stock could be chosen and why. The choice ranks the stocks on the previous trading day's completed data and the existing technical score, skips any stock with a serious negative overnight headline (taking the next-ranked stock; "serious negative" means a headline from the last 24 hours that matches the same keyword rule the existing paper trader already uses, so one rule serves both), and breaks ties by a fixed rule that is recorded. If overnight news is unavailable, the day proceeds on the score alone and the selection is flagged "news unavailable".
 - **FR-002**: The system MUST store, at the time of choosing, the full ranking, every input used, and the time each input was last updated, and MUST NOT allow them to be altered afterwards. The system MUST also be able to show, for any stored record, that it is unchanged since it was written.
 - **FR-003**: The system MUST simulate buying the chosen stock at the opening price (the open of the first 5-minute bar, 09:15 IST), worsened by the slippage allowance (a higher price), in whole shares, using at most 40% of the evaluation capital (₹20,000 unless changed with a recorded reason).
-- **FR-004**: The system MUST simulate selling the full position at the closing price of the same day (the close of the last 5-minute bar, 15:25 to 15:30 IST), worsened by the slippage allowance (a lower price), unless the price first falls to 2% below the entry price, in which case it MUST sell at that stop price (or at the first available price if the price gaps below it), worsened by the same allowance. No position may be carried overnight.
+- **FR-004**: The system MUST simulate selling the full position at the close of the 15:10 five-minute bar of the same day (15:15 IST; later bars are never used), worsened by the slippage allowance (a lower price), unless the price first falls to 2% below the entry price, in which case it MUST sell at that stop price (or at the first available price if the price gaps below it), worsened by the same allowance. No position may be carried overnight.
 - **FR-005**: The system MUST apply brokerage, taxes, exchange charges and an allowance for slippage to every trade and show each cost item.
 - **FR-006**: The system MUST record each day as an intraday transaction with stock, quantity, entry and exit prices and times, every cost item, gross result and net result.
 - **FR-007**: The system MUST record every day without a trade, with a reason, and MUST distinguish exchange-closed days (not counted) from no-trade days on trading days (reported, but not counted towards the 100 completed trades). The system MUST detect and report any trading day that has no record, so a failed job never leaves a silent gap.
@@ -155,7 +159,7 @@ Until the owner records the brokerage plan and charges they actually pay, every 
 
 - **SC-001**: 100% of exchange trading days in the evaluation have either a completed recorded trade or a recorded no-trade reason; there are no silent gaps.
 - **SC-002**: In an audit of all stored selections, 0 use any information dated after the market open, and 0 were altered after storage.
-- **SC-003**: 100% of recorded trades reconcile (gross result minus total costs equals net result) and 0 positions are open after 15:30 IST.
+- **SC-003**: 100% of recorded trades reconcile (gross result minus total costs equals net result) and 0 positions are open after 15:15 IST.
 - **SC-004**: The owner can see the scorecard with a per-criterion verdict in under 10 seconds, and its figures match a hand calculation on a prepared sample of days.
 - **SC-005**: The daily report is delivered on at least 98% of trading days.
 - **SC-006**: After real cost rates are recorded, 100% of earlier days show figures recalculated under them (the figures as first reported stay viewable) and the provisional label is gone from every result.
@@ -183,7 +187,7 @@ Until the owner records the brokerage plan and charges they actually pay, every 
 
 ## Non-Functional Requirements *(mandatory; mark N/A with a reason)*
 
-- **NFR-001 Performance**: The day's selection is ready before 09:15 IST; the day's result and report are available within 30 minutes of the 15:30 close; the scorecard loads in under 3 seconds.
+- **NFR-001 Performance**: The day's selection is ready before 09:15 IST; the entry is recorded within 10 minutes of the first bar completing (09:30 IST) and the exit within 10 minutes of the 15:10 bar completing (15:25 IST); the day's result and report are available within 30 minutes of the 15:30 close; the scorecard loads in under 3 seconds.
 - **NFR-002 Availability/Reliability**: A complete record (selection, entry, exit) exists on at least 98% of trading days; a failure to select is reported to the owner before the open; stored records are never lost or silently changed.
 - **NFR-003 Security**: No real-order capability exists in this feature; no secrets or tokens appear in records, reports or logs; records hold only simulated trades and public market data and are readable the same way the existing Track record is (read-only), while all writing requires the owner's secret and stored records cannot be overwritten.
 - **NFR-004 Accessibility**: Any new or changed screen content meets WCAG 2.2 AA, including the scorecard and its verdict states, which must not rely on colour alone.

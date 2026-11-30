@@ -24,7 +24,7 @@ const DEMO_STOCKS: Record<string, string> = {
 
 export interface DryRunOptions {
   /** `settle` starts with a stored selection of TCS so there is something to settle. */
-  mode: 'rank' | 'select' | 'settle' | 'notice'
+  mode: 'rank' | 'select' | 'entry' | 'exit' | 'settle' | 'notice'
   date: string
 }
 
@@ -38,7 +38,7 @@ export function createDryRunIo(options: DryRunOptions): RunIo {
   byKey.set(indexKey, mapCandleResponse(fixture('candles-index.json')))
 
   const ledger: LedgerResponse = { policy: [], records: [] }
-  if (options.mode === 'settle') {
+  if (options.mode === 'settle' || options.mode === 'entry' || options.mode === 'exit') {
     ledger.records.push({
       kind: 'selection',
       date: options.date,

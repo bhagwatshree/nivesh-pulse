@@ -29,6 +29,8 @@ import type { Env } from './index'
 const RECORD_PREFIX: Record<RecordKind, string> = {
   rank: 'eval:rank:',
   selection: 'eval:selection:',
+  entry: 'eval:entry:',
+  exit: 'eval:exit:',
   trade: 'eval:trade:',
 }
 const POLICY_PREFIX = 'eval:policy:'
@@ -89,6 +91,11 @@ async function storeOnce(
   return json({ status: 'ok', sha256 }, 200, cors)
 }
 
+/** The earliest an entry (first 5-minute bar, ends 09:20) or an exit (15:10 bar, ends 15:15) can be recorded. */
+function barEndMs(date: string, kind: 'entry' | 'exit'): number {
+  return Date.parse(`${date}T${kind === 'entry' ? '09:20' : '15:15'}:00+05:30`)
+}
+
 /** A ranking of 50 stocks is about 10 KB; 256 KB leaves ample room and stops an oversized write early. */
 export const MAX_BODY_BYTES = 256 * 1024
 
@@ -127,8 +134,11 @@ async function writeRecord(
   const record = parsed.data
 
   if (record.date !== date) return invalid([{ path: 'date', code: 'mismatch' }], cors)
-  if (kind === 'trade') {
+  if (kind === 'trade' || kind === 'entry' || kind === 'exit') {
     if (date > istDateOf(nowMs)) return invalid([{ path: 'date', code: 'in_future' }], cors)
+    // An entry or exit is only valid once the bar it uses has finished, so it cannot be stamped early.
+    if (kind !== 'trade' && Date.parse(String(record.recordedAt)) < barEndMs(date, kind))
+      return invalid([{ path: 'recordedAt', code: 'too_early' }], cors)
   } else if (!isBeforeOpen(date, String(record.generatedAt))) {
     // The look-ahead rule: a ranking or selection stamped at or after the open cannot be trusted.
     return invalid([{ path: 'generatedAt', code: 'not_before_open' }], cors)
@@ -208,7 +218,7 @@ export async function handleEvaluationInternal(
   if (path === 'ledger' && request.method === 'GET') return ledger(env, cors)
   if (path === 'policy' && request.method === 'POST') return writePolicy(request, env, cors)
 
-  const match = /^(rank|selection|trade)\/([^/]+)$/.exec(path)
+  const match = /^(rank|selection|entry|exit|trade)\/([^/]+)$/.exec(path)
   if (!match) return json({ error: 'not_found' }, 404, cors)
   const kind = match[1] as RecordKind
   const date = match[2]

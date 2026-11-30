@@ -27,11 +27,12 @@ Given the day's 5-minute candles for the selected stock and the Nifty 50 index, 
 3. Entry raw price = open of the first bar; entry price = raw × (1 + slippageBps/10000). `quantity = floor(capital × positionFraction / entryPrice)`. If quantity < 1 → `no_trade: price_above_allocation`.
 4. `stopPrice = entryPrice × (1 − stopFraction)`.
 5. For each bar in time order from the entry bar: if `low ≤ stopPrice`, exit at `min(stopPrice, bar open)` (the bar open only if it is lower, a gap), `endedBy: stop`. If the bar also reaches higher prices, the stop is still assumed to hit.
-6. If no bar triggers, exit at the last bar's close, `endedBy: close`.
+6. If no bar triggers, exit at the close of the **15:10 bar** (it ends 15:15 IST), `endedBy: close`. Bars after 15:10 are never used, for the stop, the exit or the index close (amendment 2026-11-30).
 7. Exit price = raw × (1 − slippageBps/10000).
 8. `gross = (exitPrice − entryPrice) × quantity`; costs from the round-trip calculation with the stored rate set; `net = gross − costs.total`.
-9. If no bar reached the stop and the last bar is missing or its time is before 15:25, record `no_trade: unfillable_close` and flag the day for the owner; never value it with a guessed price. A stop that filled earlier still stands even when the session data is short.
-10. Store the index open and close with their bar times.
+9. If no bar reached the stop and the 15:10 bar is missing, record `no_trade: unfillable_close` and flag the day for the owner; never value it with a guessed price. A stop that filled earlier still stands even when the session data is short.
+10. Store the index open and the close of the 15:10 bar with their bar times.
+11. **Live entry and exit (amendment 2026-11-30).** Steps 3 to 7 are also run by two jobs as the day happens: `entry` (about 09:22 IST, once the first bar is complete) stores an `entry` record (symbol, quantity, bar, raw and filled price, stop price, rate set, slippage), and `exit` (about 15:17 IST, once the 15:10 bar is complete) stores an `exit` record (symbol, bar, raw and filled price, `endedBy`). Both are write-once with a stored hash (`POST /internal/evaluation/entry|exit/{date}`, 409 on a rewrite), and the Worker refuses an entry stamped before 09:20 IST or an exit before 15:15 IST. Settlement uses a stored entry or exit as it is and marks the trade `entrySource` / `exitSource` as `live`; one that is missing is worked out from the candles by the same rules and marked `settle`. Nothing is stored for an entry or exit that cannot be priced; the day is then settled as a no-trade day with the reason.
 
 ## Scorecard
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { settleDay, type SettleInput } from '../settle'
+import { buildEntry, buildExit, settleDay, type SettleInput } from '../settle'
 import { DayRecordSchema } from '../../../lib/evaluationSchemas'
 import { fillPrice } from '../policy'
 import { makePolicy, makeSelection } from '../__fixtures__/ledger'
@@ -10,8 +10,10 @@ const DATE = '2026-12-02'
 const NOW = Date.parse('2026-12-02T10:20:00Z') // 15:50 IST
 const policy = makePolicy('2026-12-01')
 
-const normal = walkCandles(75, 3000, 3060) // 09:15 to 15:25, opens at 3000, closes at 3060
+const normal = walkCandles(75, 3000, 3060) // 09:15 to 15:25, opens at 3000
 const index = walkCandles(75, 25000, 25100, 5)
+const EXIT_INDEX = 71 // the 15:10 bar: 09:15 plus 71 five-minute bars
+const EXIT_CLOSE = normal[EXIT_INDEX].close
 
 function input(overrides: Partial<SettleInput> = {}): SettleInput {
   return {
@@ -34,15 +36,15 @@ describe('a normal day (no stop reached)', () => {
   const record = settleDay(input())
   const trade = tradeOf(record)
 
-  it('buys at the first bar open and sells at the last bar close, each worsened by the slippage allowance', () => {
+  it('buys at the first bar open and sells at the close of the 15:10 bar, each worsened by the slippage allowance', () => {
     expect(trade).toMatchObject({
       symbol: 'TCS',
       entryBar: '09:15',
-      exitBar: '15:25',
+      exitBar: '15:10',
       entryPriceRaw: 3000,
       entryPrice: fillPrice(3000, 'buy', 10),
-      exitPriceRaw: 3060,
-      exitPrice: fillPrice(3060, 'sell', 10),
+      exitPriceRaw: EXIT_CLOSE,
+      exitPrice: fillPrice(EXIT_CLOSE, 'sell', 10),
       endedBy: 'close',
       rateSetId: policy.rateSetId,
       slippageBps: 10,
@@ -67,7 +69,8 @@ describe('a normal day (no stop reached)', () => {
   })
 
   it('stores the index open and close with their bar times, a timestamp, and passes the day-record schema', () => {
-    expect(record.index).toEqual({ open: 25000, close: 25100, openBar: '09:15', closeBar: '15:25' })
+    // The benchmark uses the same hours as the trade: open to the close of the 15:10 bar.
+    expect(record.index).toEqual({ open: 25000, close: index[EXIT_INDEX].close, openBar: '09:15', closeBar: '15:10' })
     expect(record.settledAt).toBe(new Date(NOW).toISOString())
     expect(DayRecordSchema.safeParse(record).success).toBe(true)
   })
@@ -109,6 +112,96 @@ describe('the protective stop', () => {
     const candles = withBar(normal, 30, { open: 2955, high: 2956, low: 2938, close: 2940 })
     const wide = makePolicy('2026-12-01', { stopFraction: 0.05 })
     expect(tradeOf(settleDay(input({ stockCandles: candles, policy: wide }))).endedBy).toBe('close')
+  })
+})
+
+describe('the 15:10 exit window', () => {
+  it('ignores a bar after 15:10 that would have hit the stop', () => {
+    const crash = withBar(normal, 73, { open: 2800, low: 2700, high: 2810, close: 2750 }) // the 15:20 bar
+    const trade = tradeOf(settleDay(input({ stockCandles: crash })))
+    expect(trade).toMatchObject({ endedBy: 'close', exitBar: '15:10' })
+  })
+
+  it('still stops out at 15:10 itself', () => {
+    const candles = withBar(normal, EXIT_INDEX, { low: 2900, open: 2990 })
+    expect(tradeOf(settleDay(input({ stockCandles: candles })))).toMatchObject({ endedBy: 'stop', exitBar: '15:10' })
+  })
+
+  it('needs the 15:10 bar itself: a session that ends at 15:05 is unfillable', () => {
+    expect(settleDay(input({ stockCandles: normal.slice(0, EXIT_INDEX) }))).toMatchObject({
+      kind: 'no_trade',
+      reason: 'unfillable_close',
+    })
+  })
+})
+
+describe('buildEntry and buildExit', () => {
+  const base = { date: DATE, policy, selection: makeSelection(DATE, 'TCS'), stockCandles: normal }
+
+  it('prices the entry from the first bar and sizes it within the allocation', () => {
+    const built = buildEntry(base)
+    expect(built).toMatchObject({ ok: true, entry: { symbol: 'TCS', entryBar: '09:15', entryPriceRaw: 3000 } })
+  })
+
+  it('has no entry without a selection, without candles, or when one share costs too much', () => {
+    expect(buildEntry({ ...base, selection: null })).toEqual({ ok: false, reason: 'no_selection' })
+    expect(buildEntry({ ...base, stockCandles: null })).toEqual({ ok: false, reason: 'data_unavailable' })
+    expect(buildEntry({ ...base, stockCandles: walkCandles(75, 9000, 9050) })).toEqual({
+      ok: false,
+      reason: 'price_above_allocation',
+    })
+  })
+
+  it('ends at the stop or at the 15:10 close, and refuses a session with no data', () => {
+    const exit = { date: DATE, symbol: 'TCS', stopPrice: 2942.94, slippageBps: 10 }
+    expect(buildExit({ ...exit, stockCandles: normal })).toMatchObject({ ok: true, exit: { endedBy: 'close' } })
+    expect(buildExit({ ...exit, stockCandles: withBar(normal, 30, { low: 2900, open: 2955 }) })).toMatchObject({
+      ok: true,
+      exit: { endedBy: 'stop', exitBar: '11:45' },
+    })
+    expect(buildExit({ ...exit, stockCandles: [] })).toEqual({ ok: false, reason: 'data_unavailable' })
+  })
+})
+
+describe('using the entry and exit recorded live', () => {
+  const entry = {
+    date: DATE,
+    symbol: 'TCS',
+    quantity: 2,
+    entryBar: '09:15',
+    entryPriceRaw: 3010,
+    entryPrice: 3013.01,
+    stopPrice: 2952.75,
+    rateSetId: policy.rateSetId,
+    slippageBps: 10,
+    recordedAt: '2026-12-02T03:52:00Z',
+  }
+  const exit = {
+    date: DATE,
+    symbol: 'TCS',
+    exitBar: '15:10',
+    exitPriceRaw: 3100,
+    exitPrice: 3096.9,
+    endedBy: 'close' as const,
+    recordedAt: '2026-12-02T09:47:00Z',
+  }
+
+  it('takes the stored prices as they are and says they were recorded live', () => {
+    const trade = tradeOf(settleDay(input({ entry, exit })))
+    expect(trade).toMatchObject({
+      quantity: 2,
+      entryPriceRaw: 3010,
+      exitPriceRaw: 3100,
+      entrySource: 'live',
+      exitSource: 'live',
+    })
+    expect(Math.abs(trade.gross - trade.costs.total - trade.net)).toBeLessThan(0.005)
+  })
+
+  it('works out whichever one is missing from the candles and marks it as settled later', () => {
+    expect(tradeOf(settleDay(input({ entry }))).exitSource).toBe('settle')
+    expect(tradeOf(settleDay(input({ exit }))).entrySource).toBe('settle')
+    expect(tradeOf(settleDay(input())).entrySource).toBe('settle')
   })
 })
 
@@ -165,7 +258,7 @@ describe('days without a trade', () => {
     expect(settleDay(input({ stockCandles: null, indexCandles: [], selection: null })).kind).toBe('closed')
   })
 
-  it('records unfillable_close when the last bar is before 15:25 and no stop was hit', () => {
+  it('records unfillable_close when the session data ends before the 15:10 bar and no stop was hit', () => {
     const short = walkCandles(60, 3000, 3030) // ends at 14:10
     expect(timeOf(59)).toBe('14:10')
     expect(settleDay(input({ stockCandles: short }))).toMatchObject({ kind: 'no_trade', reason: 'unfillable_close' })

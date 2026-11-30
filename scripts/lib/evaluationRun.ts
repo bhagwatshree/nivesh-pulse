@@ -16,13 +16,17 @@ import {
 } from '../../src/engine/evaluation/calendar'
 import { policyInForce } from '../../src/engine/evaluation/policy'
 import { buildRanking } from '../../src/engine/evaluation/rank'
-import { settleDay } from '../../src/engine/evaluation/settle'
+import { buildEntry, buildExit, settleDay } from '../../src/engine/evaluation/settle'
 import {
   DayRecordSchema,
+  EntryRecordSchema,
+  ExitRecordSchema,
   PolicyEntrySchema,
   RankingSchema,
   SelectionSchema,
   type DayRecord,
+  type EntryRecord,
+  type ExitRecord,
   type LedgerResponse,
   type PolicyEntry,
   type Ranking,
@@ -61,6 +65,10 @@ export interface RunResult {
 const FETCH_CONCURRENCY = 5
 /** 15:30 IST, in minutes since midnight: the session is over from here. */
 const SESSION_CLOSED_MINUTES = 15 * 60 + 30
+/** 09:20 IST: the first 5-minute bar (09:15) is complete from here. */
+const ENTRY_BAR_DONE_MINUTES = 9 * 60 + 20
+/** 15:15 IST: the exit bar (15:10) is complete from here. */
+const EXIT_BAR_DONE_MINUTES = 15 * 60 + 15
 
 // ---------------------------------------------------------------------------------------- helpers
 
@@ -75,12 +83,21 @@ interface ParsedLedger {
   ranks: Map<string, Ranking>
   selections: Map<string, Selection>
   days: Map<string, DayRecord>
+  entries: Map<string, EntryRecord>
+  exits: Map<string, ExitRecord>
   policy: PolicyEntry[]
 }
 
 /** Reads the ledger, keeping only records that pass their schema (the audit reports the rest). */
 function parseLedger(ledger: LedgerResponse): ParsedLedger {
-  const out: ParsedLedger = { ranks: new Map(), selections: new Map(), days: new Map(), policy: [] }
+  const out: ParsedLedger = {
+    ranks: new Map(),
+    selections: new Map(),
+    days: new Map(),
+    entries: new Map(),
+    exits: new Map(),
+    policy: [],
+  }
   for (const entry of ledger.records) {
     if (entry.kind === 'rank') {
       const r = RankingSchema.safeParse(entry.record)
@@ -88,6 +105,12 @@ function parseLedger(ledger: LedgerResponse): ParsedLedger {
     } else if (entry.kind === 'selection') {
       const r = SelectionSchema.safeParse(entry.record)
       if (r.success) out.selections.set(entry.date, r.data)
+    } else if (entry.kind === 'entry') {
+      const r = EntryRecordSchema.safeParse(entry.record)
+      if (r.success) out.entries.set(entry.date, r.data)
+    } else if (entry.kind === 'exit') {
+      const r = ExitRecordSchema.safeParse(entry.record)
+      if (r.success) out.exits.set(entry.date, r.data)
     } else {
       const r = DayRecordSchema.safeParse(entry.record)
       if (r.success) out.days.set(entry.date, r.data)
@@ -247,6 +270,100 @@ export async function runSelect(deps: RunDeps, date: string = istDateOf(deps.now
   return { date, outcome: saved === 'exists' ? 'exists' : selection.status }
 }
 
+// ------------------------------------------------------------------------------------ entry / exit
+
+/** Today's candles for the stock selected today, or why there is nothing to do. */
+async function selectedStockToday(
+  deps: RunDeps,
+  ledger: ParsedLedger,
+  date: string,
+): Promise<{ ok: true; candles: Candle[] | null } | { ok: false; outcome: string }> {
+  const selection = ledger.selections.get(date)
+  if (!selection || selection.status !== 'selected' || !selection.symbol) return { ok: false, outcome: 'no_selection' }
+  const token = await deps.io.fetchToken()
+  if (!token) throw new Error('No Upstox session token is stored, so the price data cannot be read.')
+  const key = nifty50Keys[selection.symbol]?.upstoxInstrumentKey ?? null
+  const candles = key ? await deps.io.fetchCandles(key, token).catch(() => null) : null
+  return { ok: true, candles }
+}
+
+/**
+ * Just after the first 5-minute bar (about 09:20): record the simulated buy, once. Nothing is stored when
+ * there was no selection or the entry cannot be priced; settlement then records the day as a no-trade day.
+ */
+export async function runEntry(deps: RunDeps, date: string = istDateOf(deps.nowMs)): Promise<RunResult> {
+  // The data source serves only the current day's session, so an entry can only be recorded on its own day.
+  if (date !== istDateOf(deps.nowMs))
+    throw new Error(`An entry is recorded on its own day (today is ${istDateOf(deps.nowMs)}).`)
+  if (istMinutesOf(deps.nowMs) < ENTRY_BAR_DONE_MINUTES)
+    throw new Error('Too early to record the entry: the first bar ends at 09:20 IST.')
+
+  const ledger = parseLedger(await deps.io.loadLedger())
+  if (ledger.entries.has(date)) return { date, outcome: 'exists' }
+  const stock = await selectedStockToday(deps, ledger, date)
+  if (!stock.ok) return { date, outcome: stock.outcome }
+
+  const built = buildEntry({
+    date,
+    policy: policyInForce(ledger.policy, date),
+    selection: ledger.selections.get(date) ?? null,
+    stockCandles: stock.candles,
+  })
+  if (!built.ok) {
+    deps.emit('evaluation.entry_recorded', { date, outcome: built.reason })
+    return { date, outcome: built.reason }
+  }
+  const saved = await persist(deps, 'entry', date, { ...built.entry, recordedAt: new Date(deps.nowMs).toISOString() })
+  deps.emit('evaluation.entry_recorded', { date, outcome: 'entered' })
+  return { date, outcome: saved === 'exists' ? 'exists' : 'entered' }
+}
+
+/**
+ * Just after the 15:10 bar (about 15:17): record the simulated sell, once: the stop if the price reached
+ * it, otherwise the close of the 15:10 bar. Needs the day's entry (recorded live, or worked out the same way).
+ */
+export async function runExit(deps: RunDeps, date: string = istDateOf(deps.nowMs)): Promise<RunResult> {
+  if (date !== istDateOf(deps.nowMs))
+    throw new Error(`An exit is recorded on its own day (today is ${istDateOf(deps.nowMs)}).`)
+  if (istMinutesOf(deps.nowMs) < EXIT_BAR_DONE_MINUTES)
+    throw new Error('Too early to record the exit: the 15:10 bar ends at 15:15 IST.')
+
+  const ledger = parseLedger(await deps.io.loadLedger())
+  if (ledger.exits.has(date)) return { date, outcome: 'exists' }
+  const stock = await selectedStockToday(deps, ledger, date)
+  if (!stock.ok) return { date, outcome: stock.outcome }
+
+  let entry: Pick<EntryRecord, 'symbol' | 'stopPrice' | 'slippageBps'> | undefined = ledger.entries.get(date)
+  if (!entry) {
+    const built = buildEntry({
+      date,
+      policy: policyInForce(ledger.policy, date),
+      selection: ledger.selections.get(date) ?? null,
+      stockCandles: stock.candles,
+    })
+    if (!built.ok) {
+      deps.emit('evaluation.exit_recorded', { date, outcome: built.reason })
+      return { date, outcome: built.reason }
+    }
+    entry = built.entry
+  }
+
+  const built = buildExit({
+    date,
+    symbol: entry.symbol,
+    stopPrice: entry.stopPrice,
+    slippageBps: entry.slippageBps,
+    stockCandles: stock.candles,
+  })
+  if (!built.ok) {
+    deps.emit('evaluation.exit_recorded', { date, outcome: built.reason })
+    return { date, outcome: built.reason }
+  }
+  const saved = await persist(deps, 'exit', date, { ...built.exit, recordedAt: new Date(deps.nowMs).toISOString() })
+  deps.emit('evaluation.exit_recorded', { date, outcome: built.exit.endedBy })
+  return { date, outcome: saved === 'exists' ? 'exists' : built.exit.endedBy }
+}
+
 // ----------------------------------------------------------------------------------------- settle
 
 /** After the close: build the day's record from the day's candles and store it. */
@@ -277,7 +394,16 @@ export async function runSettle(deps: RunDeps, date: string = istDateOf(deps.now
     if (key) stockCandles = await deps.io.fetchCandles(key, token).catch(() => null)
   }
 
-  const record = settleDay({ date, policy, selection, stockCandles, indexCandles, nowMs: deps.nowMs })
+  const record = settleDay({
+    date,
+    policy,
+    selection,
+    stockCandles,
+    indexCandles,
+    nowMs: deps.nowMs,
+    entry: ledger.entries.get(date) ?? null,
+    exit: ledger.exits.get(date) ?? null,
+  })
   const saved = await persist(deps, 'trade', date, record)
 
   const outcome = record.kind === 'trade' ? (record.trade?.endedBy ?? 'trade') : record.kind

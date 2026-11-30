@@ -2,6 +2,8 @@
 //
 //   npm run eval:rank      after the close: rank the Nifty 50 for the next trading day
 //   npm run eval:select    before the open: apply the news skip and store the day's selection
+//   npm run eval:entry     just after the first bar (09:20): record the simulated buy
+//   npm run eval:exit      just after the 15:10 bar (15:17): record the simulated sell (stop or close)
 //   npm run eval:settle    after the close: build and store the day's trade
 //   npm run eval:notice    tell the owner the select job did not finish
 //   npm run eval:audit     read-only integrity and gap check of the stored ledger
@@ -16,7 +18,16 @@ import { runAuditMode } from './lib/evaluationAuditRun'
 import { createDryRunIo } from './lib/evaluationDryRun'
 import { logEvaluation } from './lib/evaluationLog'
 import { sendNotice } from './lib/evaluationNotice'
-import { runNotice, runRank, runSelect, runSettle, type RunDeps, type RunIo } from './lib/evaluationRun'
+import {
+  runEntry,
+  runExit,
+  runNotice,
+  runRank,
+  runSelect,
+  runSettle,
+  type RunDeps,
+  type RunIo,
+} from './lib/evaluationRun'
 import { runPolicyMode } from './lib/evaluationPolicyRun'
 import { loadLedger, saveRecord, savePolicyEntry } from './lib/evaluationStore'
 
@@ -28,7 +39,14 @@ const dateArg = dateIndex >= 0 ? args[dateIndex + 1] : undefined
 
 /** Typical IST time of each job, used for a dry run on a chosen date so the dates and the open line up. */
 function dryRunTime(date: string): number {
-  const time = mode === 'rank' ? '16:10' : mode === 'select' || mode === 'notice' ? '08:20' : '15:47'
+  const times: Record<string, string> = {
+    rank: '16:10',
+    select: '08:20',
+    notice: '08:20',
+    entry: '09:21',
+    exit: '15:17',
+  }
+  const time = times[mode ?? ''] ?? '15:47'
   return Date.parse(`${date}T${time}:00+05:30`)
 }
 
@@ -67,9 +85,16 @@ async function main(): Promise<number> {
     })
   }
 
-  if (mode !== 'rank' && mode !== 'select' && mode !== 'settle' && mode !== 'notice') {
+  if (
+    mode !== 'rank' &&
+    mode !== 'select' &&
+    mode !== 'entry' &&
+    mode !== 'exit' &&
+    mode !== 'settle' &&
+    mode !== 'notice'
+  ) {
     console.error(
-      `Mode "${String(mode)}" is not available yet. Implemented: rank, select, settle, notice, audit, policy.`,
+      `Mode "${String(mode)}" is not available. Implemented: rank, select, entry, exit, settle, notice, audit, policy.`,
     )
     return 2
   }
@@ -88,9 +113,13 @@ async function main(): Promise<number> {
       ? await runRank(deps, dateArg)
       : mode === 'select'
         ? await runSelect(deps, dateArg)
-        : mode === 'settle'
-          ? await runSettle(deps, dateArg)
-          : await runNotice(deps, dateArg)
+        : mode === 'entry'
+          ? await runEntry(deps, dateArg)
+          : mode === 'exit'
+            ? await runExit(deps, dateArg)
+            : mode === 'settle'
+              ? await runSettle(deps, dateArg)
+              : await runNotice(deps, dateArg)
   console.log(`${mode} ${result.date}: ${result.outcome}${dryRun ? ' (dry run)' : ''}`)
   // A select that ran too late is a failure the owner must hear about; so is any thrown error (below).
   return result.outcome === 'late' ? 1 : 0

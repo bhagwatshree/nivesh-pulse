@@ -1,0 +1,33 @@
+name: Evaluation - record the entry
+
+# 09:22 IST = 03:52 UTC, just after the first 5-minute bar (09:15 to 09:20) is complete. The minute is
+# off-round for the same reason as in screener-scan.yml. The simulated buy is stored once and never
+# changed (spec 003, FR-003).
+#
+# Needs the secret SCAN_SHARED_SECRET, which the other workflows already use.
+on:
+  schedule:
+    - cron: '52 3 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evaluation-entry
+  cancel-in-progress: false
+
+jobs:
+  entry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run eval:entry
+        env:
+          SCAN_SHARED_SECRET: ${{ secrets.SCAN_SHARED_SECRET }}

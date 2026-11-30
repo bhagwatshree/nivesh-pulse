@@ -22,6 +22,8 @@
     "token:check": "tsx scripts/check-token.ts",
     "eval:rank": "tsx scripts/run-evaluation.ts rank",
     "eval:select": "tsx scripts/run-evaluation.ts select",
+    "eval:entry": "tsx scripts/run-evaluation.ts entry",
+    "eval:exit": "tsx scripts/run-evaluation.ts exit",
     "eval:settle": "tsx scripts/run-evaluation.ts settle",
     "eval:audit": "tsx scripts/run-evaluation.ts audit",
     "eval:policy": "tsx scripts/run-evaluation.ts policy",

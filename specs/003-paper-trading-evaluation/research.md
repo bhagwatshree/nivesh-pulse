@@ -31,7 +31,7 @@ All unknowns from the spec are resolved here. Evidence is the existing code unle
 
 ## R5 — Entry and exit prices
 
-- **Decision**: Entry = open of the first 5-minute bar of the day (09:15). Close exit = close of the last 5-minute bar (15:25 to 15:30). Both are worsened by the slippage allowance. The price source (bar times) is stored on every trade.
+- **Decision**: Entry = open of the first 5-minute bar of the day (09:15). Close exit = close of the **15:10 bar (ends 15:15)**, changed on 2026-11-30 from the last bar (15:25 to 15:30) so the position is closed before brokers' automatic intraday square-off; entry and exit are also recorded live by their own jobs. Both are worsened by the slippage allowance. The price source (bar times) is stored on every trade.
 - **Rationale**: These are the prices the candle data offers and they are traceable. **Caveat to record**: NSE's official closing price is a volume-weighted average of the last 30 minutes, not the last traded price. The last bar's close is used here; the difference is small for liquid stocks and is stated, not hidden.
 - **Alternatives considered**: Daily-candle open and close (closer to official but a second data call and no times); a modelled fill price (adds complexity without more truth).
 

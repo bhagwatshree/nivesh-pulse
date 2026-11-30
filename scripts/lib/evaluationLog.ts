@@ -10,6 +10,8 @@ export type EvaluationEvent =
   | 'evaluation.selected'
   | 'evaluation.no_selection'
   | 'evaluation.news_unavailable'
+  | 'evaluation.entry_recorded'
+  | 'evaluation.exit_recorded'
   | 'evaluation.settled'
   | 'evaluation.closed_day'
   | 'evaluation.costs_recalculated'

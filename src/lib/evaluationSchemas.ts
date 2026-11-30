@@ -12,7 +12,7 @@ const Money = z.number().finite()
 const Price = z.number().finite().positive()
 const Fraction = z.number().gt(0).lt(1)
 
-export const KINDS = ['rank', 'selection', 'trade'] as const
+export const KINDS = ['rank', 'selection', 'entry', 'exit', 'trade'] as const
 export type RecordKind = (typeof KINDS)[number]
 
 // --- Policy (one entry per effectiveFrom date) ---------------------------------------
@@ -113,6 +113,9 @@ export const TradeSchema = z
     endedBy: z.enum(['stop', 'close']),
     rateSetId: z.string().min(1),
     slippageBps: z.number().finite().min(0),
+    // Whether the entry and the exit were recorded live by their own jobs, or worked out at settlement.
+    entrySource: z.enum(['live', 'settle']).optional(),
+    exitSource: z.enum(['live', 'settle']).optional(),
     costs: CostsSchema,
     gross: Money,
     net: Money,
@@ -123,6 +126,35 @@ export const TradeSchema = z
     message: 'gross minus costs must equal net',
   })
 export type Trade = z.infer<typeof TradeSchema>
+
+// --- Entry and exit (recorded live, once each, by their own jobs) ---------------------------
+
+/** The simulated buy, recorded about 09:20 IST from the first 5-minute bar. */
+export const EntryRecordSchema = z.looseObject({
+  date: DateStr,
+  symbol: z.string().min(1),
+  quantity: z.number().int().min(1),
+  entryBar: HHMM,
+  entryPriceRaw: Price,
+  entryPrice: Price,
+  stopPrice: Price,
+  rateSetId: z.string().min(1),
+  slippageBps: z.number().finite().min(0),
+  recordedAt: Timestamp,
+})
+export type EntryRecord = z.infer<typeof EntryRecordSchema>
+
+/** The simulated sell, recorded about 15:17 IST: the stop if it was reached, else the close of the 15:10 bar. */
+export const ExitRecordSchema = z.looseObject({
+  date: DateStr,
+  symbol: z.string().min(1),
+  exitBar: HHMM,
+  exitPriceRaw: Price,
+  exitPrice: Price,
+  endedBy: z.enum(['stop', 'close']),
+  recordedAt: Timestamp,
+})
+export type ExitRecord = z.infer<typeof ExitRecordSchema>
 
 const IndexDaySchema = z.looseObject({
   open: Price,
@@ -150,7 +182,13 @@ export const DayRecordSchema = z
   })
 export type DayRecord = z.infer<typeof DayRecordSchema>
 
-export const RECORD_SCHEMAS = { rank: RankingSchema, selection: SelectionSchema, trade: DayRecordSchema } as const
+export const RECORD_SCHEMAS = {
+  rank: RankingSchema,
+  selection: SelectionSchema,
+  entry: EntryRecordSchema,
+  exit: ExitRecordSchema,
+  trade: DayRecordSchema,
+} as const
 
 // --- Response of the public report endpoint (GET /evaluation/report) ------------------
 
