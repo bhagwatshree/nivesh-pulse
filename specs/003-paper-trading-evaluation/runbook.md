@@ -48,6 +48,8 @@ Order matters: the Worker first, then settings, then the workflows, then the sta
 | --- | --- | --- |
 | Rank | Manually after 15:30 IST on the day whose data is used; leave the date empty (it must be today) | Run before 15:30, or for an earlier day: it refuses |
 | Select | Manually before 09:15 IST on the trading day | After 09:15: it refuses, records nothing and sends the late notice |
+| Entry | Manually from 09:20 IST on the same day (`eval:entry`); it is written once | Before 09:20 or for another day: it refuses. Nothing is stored when there is no selection or no price |
+| Exit | Manually from 15:15 IST on the same day (`eval:exit`); it is written once | Before 15:15 or for another day: it refuses. If it was missed, settlement works it out from the candles and marks it "settled later" |
 | Settle | Part of the daily report run; manual only after 15:30 IST (`eval:settle`) | Before 15:30: it refuses. For an earlier day it reads no prices and records "data unavailable" |
 | Policy | `eval:policy` with `--from` later than the latest entry | Edit or delete an entry: there is no way to |
 

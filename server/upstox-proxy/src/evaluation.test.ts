@@ -138,6 +138,73 @@ describe('writes', () => {
     expect(await res.text()).toContain('in_future')
   })
 
+  describe('entry and exit records', () => {
+    const entry = (recordedAt: string) => ({
+      date: '2026-12-02',
+      symbol: 'TCS',
+      quantity: 2,
+      entryBar: '09:15',
+      entryPriceRaw: 3000,
+      entryPrice: 3003,
+      stopPrice: 2942.94,
+      rateSetId: 'provisional-2026-11',
+      slippageBps: 10,
+      recordedAt,
+    })
+    const exit = (recordedAt: string) => ({
+      date: '2026-12-02',
+      symbol: 'TCS',
+      exitBar: '15:10',
+      exitPriceRaw: 3055.61,
+      exitPrice: 3052.55,
+      endedBy: 'close',
+      recordedAt,
+    })
+
+    it('stores an entry once, with its hash, and refuses a rewrite', async () => {
+      const path = '/internal/evaluation/entry/2026-12-02'
+      expect((await worker.fetch(post(path, entry('2026-12-02T03:52:00Z')), env)).status).toBe(200)
+      expect(kv.store.get('eval:hash:entry:2026-12-02')).toBeDefined()
+      const before = kv.store.get('eval:entry:2026-12-02')
+      expect((await worker.fetch(post(path, { ...entry('2026-12-02T03:53:00Z'), quantity: 9 }), env)).status).toBe(409)
+      expect(kv.store.get('eval:entry:2026-12-02')).toBe(before)
+    })
+
+    it('stores an exit once and refuses a rewrite', async () => {
+      const path = '/internal/evaluation/exit/2026-12-02'
+      expect((await worker.fetch(post(path, exit('2026-12-02T09:47:00Z')), env)).status).toBe(200)
+      expect((await worker.fetch(post(path, exit('2026-12-02T09:48:00Z')), env)).status).toBe(409)
+    })
+
+    it('refuses an entry stamped before its bar is complete (09:20 IST) and an exit before 15:15 IST', async () => {
+      const early = await worker.fetch(
+        post('/internal/evaluation/entry/2026-12-02', entry('2026-12-02T03:49:00Z')),
+        env,
+      )
+      expect(early.status).toBe(400)
+      expect(await early.text()).toContain('too_early')
+      const earlyExit = await worker.fetch(
+        post('/internal/evaluation/exit/2026-12-02', exit('2026-12-02T09:40:00Z')),
+        env,
+      )
+      expect(earlyExit.status).toBe(400)
+    })
+
+    it('refuses an entry for a day in the future', async () => {
+      const future = { ...entry('2026-12-03T03:52:00Z'), date: '2026-12-03' }
+      expect((await worker.fetch(post('/internal/evaluation/entry/2026-12-03', future), env)).status).toBe(400)
+    })
+
+    it('lists entries and exits in the ledger', async () => {
+      await worker.fetch(post('/internal/evaluation/entry/2026-12-02', entry('2026-12-02T03:52:00Z')), env)
+      await worker.fetch(post('/internal/evaluation/exit/2026-12-02', exit('2026-12-02T09:47:00Z')), env)
+      const body = (await (await worker.fetch(get('/internal/evaluation/ledger'), env)).json()) as {
+        records: { kind: string }[]
+      }
+      expect(body.records.map((r) => r.kind).sort()).toEqual(['entry', 'exit'])
+    })
+  })
+
   it('writes only evaluation keys, never the existing paper ledger', async () => {
     await worker.fetch(post('/internal/evaluation/trade/2026-12-01', makeTradeDay('2026-12-01')), env)
     expect([...kv.store.keys()].every((k) => k.startsWith('eval:'))).toBe(true)

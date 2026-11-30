@@ -98,7 +98,7 @@ All data is synthetic: fixtures under `scripts/fixtures/evaluation/` and `src/en
 ### TC-005 Normal day settles correctly
 - Requirement: US1 AS1, AS2, FR-003, FR-005, FR-006, SC-003
 - Steps: `settle.test.ts` (normal-close cases).
-- Expected: entry at the first bar's open plus 10 bps, exit at the last bar's close minus 10 bps, whole shares within 40% of ₹20,000, each cost item present, gross minus costs equals net to the paisa, costs rounded to 2 decimals.
+- Expected: entry at the first bar's open plus 10 bps, exit at the close of the 15:10 bar minus 10 bps (entry and exit also recorded live by their own jobs; bars after 15:10 ignored), whole shares within 40% of ₹20,000, each cost item present, gross minus costs equals net to the paisa, costs rounded to 2 decimals.
 - Automated: yes (22 tests in the file).
 
 ### TC-006 Cases that give no trade

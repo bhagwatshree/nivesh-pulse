@@ -8,7 +8,7 @@
 //
 // Findings carry dates and codes only, never record values.
 
-import { DayRecordSchema, RankingSchema, SelectionSchema, type RecordKind } from '../../lib/evaluationSchemas'
+import { RECORD_SCHEMAS, type RecordKind } from '../../lib/evaluationSchemas'
 import { hashRecord } from '../../lib/hash'
 import { summarizeIssues } from '../../lib/validate'
 import { isBeforeOpen, lastDueDay, weekdaysBetween } from './calendar'
@@ -59,7 +59,7 @@ export interface AuditResult {
   daysRecorded: number
 }
 
-const SCHEMAS = { rank: RankingSchema, selection: SelectionSchema, trade: DayRecordSchema } as const
+const SCHEMAS = RECORD_SCHEMAS
 
 async function checkHash(
   label: string,
@@ -87,6 +87,8 @@ export async function auditLedger(input: AuditInput): Promise<AuditResult> {
   const byKind = {
     rank: new Map<string, unknown>(),
     selection: new Map<string, unknown>(),
+    entry: new Map<string, unknown>(),
+    exit: new Map<string, unknown>(),
     trade: new Map<string, unknown>(),
   }
 
@@ -149,6 +151,26 @@ export async function auditLedger(input: AuditInput): Promise<AuditResult> {
         date,
         detail: `selection ${date}: the ranking it cites is not stored`,
       })
+  }
+  // An entry or exit must be for the stock that was selected that day.
+  for (const kind of ['entry', 'exit'] as const) {
+    for (const [date, rec] of byKind[kind]) {
+      const selection = byKind.selection.get(date) as { status: string; symbol?: string } | undefined
+      if (!selection || selection.status !== 'selected')
+        findings.push({
+          severity: 'error',
+          code: 'trade_without_selection',
+          date,
+          detail: `${kind} ${date}: no stored selection for that day`,
+        })
+      else if (selection.symbol !== (rec as { symbol: string }).symbol)
+        findings.push({
+          severity: 'error',
+          code: 'symbol_mismatch',
+          date,
+          detail: `${kind} ${date}: recorded for a different stock from the one selected`,
+        })
+    }
   }
   for (const [date, day] of byKind.trade) {
     const d = day as { kind: string; trade?: { symbol: string } }

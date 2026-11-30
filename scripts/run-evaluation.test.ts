@@ -1,10 +1,27 @@
 import { describe, expect, it, vi } from 'vitest'
 import { createDryRunIo } from './lib/evaluationDryRun'
-import { runNotice, runRank, runSelect, runSettle, type RunDeps, type RunIo } from './lib/evaluationRun'
+import {
+  runEntry,
+  runExit,
+  runNotice,
+  runRank,
+  runSelect,
+  runSettle,
+  type RunDeps,
+  type RunIo,
+} from './lib/evaluationRun'
 import { RecordExistsError } from './lib/evaluationStore'
 import { indexKeys } from '../src/data/indexKeys'
 import { nifty50Keys } from '../src/data/nifty50Keys'
-import { DayRecordSchema, RankingSchema, SelectionSchema, type LedgerResponse } from '../src/lib/evaluationSchemas'
+import {
+  DayRecordSchema,
+  EntryRecordSchema,
+  ExitRecordSchema,
+  RankingSchema,
+  SelectionSchema,
+  type LedgerResponse,
+  type RecordKind,
+} from '../src/lib/evaluationSchemas'
 import { walkCandles, withBar } from '../src/engine/evaluation/__fixtures__/candles'
 import { makePolicy, makeRanking, makeSelection } from '../src/engine/evaluation/__fixtures__/ledger'
 import type { Candle, NewsArticle } from '../src/types'
@@ -48,7 +65,7 @@ function setup(options: Setup = {}) {
       return options.news ?? {}
     }),
     loadLedger: vi.fn(async () => ledger),
-    save: vi.fn(async (kind: 'rank' | 'selection' | 'trade', date: string, record: unknown) => {
+    save: vi.fn(async (kind: RecordKind, date: string, record: unknown) => {
       if (ledger.records.some((r) => r.kind === kind && r.date === date)) throw new RecordExistsError(`${kind} ${date}`)
       ledger.records.push({ kind, date, record, sha256: 'stored' })
     }),
@@ -129,6 +146,85 @@ describe('runRank', () => {
     expect((await runRank(s.deps(RANK_TIME, true))).outcome).toBe('ranked')
     expect(s.io.save).not.toHaveBeenCalled()
     expect(s.printed.join('')).toContain('"kind": "rank"')
+  })
+})
+
+describe('runEntry and runExit', () => {
+  const ENTRY_TIME = Date.parse('2026-12-03T03:52:00Z') // 09:22 IST Thu
+  const EXIT_TIME = Date.parse('2026-12-03T09:47:00Z') // 15:17 IST Thu
+  const selected = (): LedgerResponse => ({
+    policy: [],
+    records: [{ kind: 'selection', date: '2026-12-03', record: makeSelection('2026-12-03', 'TCS'), sha256: 'x' }],
+  })
+
+  it('records the entry once, from the first bar, after the bar is complete', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY } })
+    expect(await runEntry(s.deps(ENTRY_TIME))).toEqual({ date: '2026-12-03', outcome: 'entered' })
+    const entry = EntryRecordSchema.parse(saved(s, 'entry')[0].record)
+    expect(entry).toMatchObject({ symbol: 'TCS', entryBar: '09:15', entryPriceRaw: 3000 })
+    expect(Date.parse(entry.recordedAt)).toBe(ENTRY_TIME)
+    expect((await runEntry(s.deps(ENTRY_TIME))).outcome).toBe('exists')
+    expect(saved(s, 'entry')).toHaveLength(1)
+  })
+
+  it('refuses to record the entry before 09:20 IST or for another day', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY } })
+    await expect(runEntry(s.deps(Date.parse('2026-12-03T03:45:00Z')))).rejects.toThrow('Too early')
+    await expect(runEntry(s.deps(ENTRY_TIME), '2026-12-02')).rejects.toThrow('own day')
+    expect(s.io.save).not.toHaveBeenCalled()
+  })
+
+  it('stores nothing when there is no selection or the stock cannot be priced', async () => {
+    const none = setup({ candles: { [TCS]: DAY } })
+    expect((await runEntry(none.deps(ENTRY_TIME))).outcome).toBe('no_selection')
+    const noData = setup({ ledger: selected() })
+    expect((await runEntry(noData.deps(ENTRY_TIME))).outcome).toBe('data_unavailable')
+    expect(none.io.save).not.toHaveBeenCalled()
+    expect(noData.io.save).not.toHaveBeenCalled()
+  })
+
+  it('fails loudly when a stock was selected but no session token is stored', async () => {
+    const s = setup({ ledger: selected(), token: null })
+    await expect(runEntry(s.deps(ENTRY_TIME))).rejects.toThrow('token')
+  })
+
+  it('records the exit at the 15:10 close, ignoring later bars, using the stored entry', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY } })
+    await runEntry(s.deps(ENTRY_TIME))
+    expect(await runExit(s.deps(EXIT_TIME))).toEqual({ date: '2026-12-03', outcome: 'close' })
+    const exit = ExitRecordSchema.parse(saved(s, 'exit')[0].record)
+    expect(exit).toMatchObject({ symbol: 'TCS', exitBar: '15:10', endedBy: 'close' })
+    expect((await runExit(s.deps(EXIT_TIME))).outcome).toBe('exists')
+  })
+
+  it('records a stop when the price reached it, and works without a stored entry', async () => {
+    const s = setup({
+      ledger: selected(),
+      candles: { [TCS]: withBar(DAY, 30, { open: 2955, high: 2956, low: 2938, close: 2940 }) },
+    })
+    expect((await runExit(s.deps(EXIT_TIME))).outcome).toBe('stop')
+    expect(ExitRecordSchema.parse(saved(s, 'exit')[0].record)).toMatchObject({ endedBy: 'stop', exitBar: '11:45' })
+  })
+
+  it('refuses to record the exit before 15:15 IST', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY } })
+    await expect(runExit(s.deps(Date.parse('2026-12-03T09:40:00Z')))).rejects.toThrow('Too early')
+  })
+
+  it('settlement then uses the live records and says so', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY, [INDEX]: INDEX_DAY } })
+    await runEntry(s.deps(ENTRY_TIME))
+    await runExit(s.deps(EXIT_TIME))
+    await runSettle(s.deps(SETTLE_TIME))
+    const day = DayRecordSchema.parse(saved(s, 'trade')[0].record)
+    expect(day.trade).toMatchObject({ entrySource: 'live', exitSource: 'live', exitBar: '15:10' })
+  })
+
+  it('prints instead of storing in a dry run', async () => {
+    const s = setup({ ledger: selected(), candles: { [TCS]: DAY } })
+    expect((await runEntry(s.deps(ENTRY_TIME, true))).outcome).toBe('entered')
+    expect(s.io.save).not.toHaveBeenCalled()
+    expect(s.printed.join('')).toContain('"kind": "entry"')
   })
 })
 
