@@ -1,14 +1,14 @@
 name: Evaluation - record the exit
 
-# 15:17 IST = 09:47 UTC, just after the 15:10 bar (15:10 to 15:15) is complete, before the 15:30 close.
+# 15:20 IST = 09:50 UTC, just after the 15:10 bar (15:10 to 15:15) is complete, before the 15:30 close.
 # The simulated sell is the stop if the price reached it, otherwise the close of the 15:10 bar; it is
 # stored once and never changed (spec 003, FR-004). The minute is off-round for the same reason as in
 # screener-scan.yml.
 #
 # Needs the secret SCAN_SHARED_SECRET, which the other workflows already use.
+# Started on time by the Cloudflare cron trigger in server/upstox-proxy (src/scheduler.ts), not by a GitHub
+# schedule: GitHub ran scheduled jobs 6 to 18 hours late. Run it by hand with workflow_dispatch if needed.
 on:
-  schedule:
-    - cron: '47 9 * * 1-5'
   workflow_dispatch:
 
 permissions:

@@ -3,9 +3,9 @@ name: Evaluation - rank for the next trading day
 # 16:10 IST = 10:40 UTC, after the 15:30 close and after the daily report (about 15:47 IST).
 # Ranks the Nifty 50 from the session that just ended, for the next trading day (spec 003).
 # GitHub drops or delays round-minute crons, so the minute is off-round (see screener-scan.yml).
+# Started on time by the Cloudflare cron trigger in server/upstox-proxy (src/scheduler.ts), not by a GitHub
+# schedule: GitHub ran scheduled jobs 6 to 18 hours late. Run it by hand with workflow_dispatch if needed.
 on:
-  schedule:
-    - cron: '40 10 * * 1-5'
   workflow_dispatch:
     inputs:
       date:

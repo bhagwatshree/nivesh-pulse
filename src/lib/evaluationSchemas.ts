@@ -144,7 +144,7 @@ export const EntryRecordSchema = z.looseObject({
 })
 export type EntryRecord = z.infer<typeof EntryRecordSchema>
 
-/** The simulated sell, recorded about 15:17 IST: the stop if it was reached, else the close of the 15:10 bar. */
+/** The simulated sell, recorded about 15:20 IST: the stop if it was reached, else the close of the 15:10 bar. */
 export const ExitRecordSchema = z.looseObject({
   date: DateStr,
   symbol: z.string().min(1),

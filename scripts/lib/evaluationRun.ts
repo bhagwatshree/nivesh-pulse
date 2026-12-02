@@ -319,7 +319,7 @@ export async function runEntry(deps: RunDeps, date: string = istDateOf(deps.nowM
 }
 
 /**
- * Just after the 15:10 bar (about 15:17): record the simulated sell, once: the stop if the price reached
+ * Just after the 15:10 bar (about 15:20): record the simulated sell, once: the stop if the price reached
  * it, otherwise the close of the 15:10 bar. Needs the day's entry (recorded live, or worked out the same way).
  */
 export async function runExit(deps: RunDeps, date: string = istDateOf(deps.nowMs)): Promise<RunResult> {
