@@ -13,8 +13,8 @@ Each trading day, one stock:
 1. **After the close (16:10 IST):** rank the Nifty 50 using the existing technical score. Ties go to the higher volume z-score, then alphabetically.
 2. **Before the open (08:20 IST):** walk down the ranking and skip any stock with a negative headline in the last 24 hours (the existing keyword rule). Select the first stock not skipped. If news cannot be read, take rank 1 and record that the news check was unavailable. If nothing qualifies, no trade is made and you get an email.
 3. **Trade (simulated):** buy at the **first 5-minute bar's open (09:15)**, sell at the **close of the 15:10 bar (15:15 IST)** or at a **2% stop** if a bar reaches it first. Each fill is worsened by 10 bps of slippage. At most **40% of capital** goes into the trade, in whole shares. Bars after 15:10 are never used, so the position is closed before the brokers' 15:15 to 15:20 square-off.
-   - **Entry (about 09:22 IST, `evaluation-entry`):** records the buy once the first bar is complete.
-   - **Exit (about 15:17 IST, `evaluation-exit`):** records the sell (the stop, or the 15:10 close) once that bar is complete.
+   - **Entry (about 09:25 IST, `evaluation-entry`):** records the buy once the first bar is complete.
+   - **Exit (about 15:20 IST, `evaluation-exit`):** records the sell (the stop, or the 15:10 close) once that bar is complete.
 4. **Settle (about 15:47 IST, before the daily report):** build the day's record from the stored entry and exit (or work out any that is missing from the candles), with its costs, gross and net. A trade shows whether each side was recorded live or settled later.
 
 If the first price is too high to buy one share inside the 40% limit, or data is missing, the day is recorded as "no trade" with the reason. A later stock is never substituted.
@@ -96,3 +96,18 @@ Read-only. It recomputes each stored record's hash, checks that nothing was stam
 ## Notes: no-network check (2026-11-29)
 
 Quickstart steps 1 to 3 were run locally: the rule tests (11 files, 132 tests) and proxy tests (3 files, 24 tests) pass, and the three dry runs work end to end (`eval:rank` made 4 ranked entries; `eval:select` skipped the stock with the probe headline and selected the next; `eval:settle` ended a trade at the close). Steps 4 and 5 need the live services and are not done.
+
+## Scheduling (changed 2026-12-02)
+
+GitHub's own `schedule:` trigger ran this repo's jobs 6 to 18 hours late (the 5-minute screener scan about once a day), so the jobs that must run inside a time window refused or missed it. The jobs are now started **on time by a Cloudflare cron trigger** on the Worker (`server/upstox-proxy/src/scheduler.ts`), which starts the same GitHub workflows with `workflow_dispatch`. The trigger fires every 5 minutes, 07:30 to 16:25 IST, Monday to Friday, and starts:
+
+| IST | Workflow |
+|---|---|
+| 08:20 | `evaluation-select` |
+| 09:25 | `evaluation-entry` |
+| 09:15 to 15:30, every 5 min | `screener-scan` |
+| 15:20 | `evaluation-exit` |
+| 15:45 | `daily-report` (settles the day, then sends the report) |
+| 16:10 | `evaluation-rank` |
+
+It needs the Worker secret `GITHUB_DISPATCH_TOKEN`: a fine-grained GitHub token for this repo with **Actions: read and write** and nothing else. Without it the trigger logs `scheduler.no_token` and starts nothing. Each start is logged as `scheduler.dispatch` with the workflow name, `ok` and the HTTP status (never the token). Any workflow can still be run by hand from the Actions tab.

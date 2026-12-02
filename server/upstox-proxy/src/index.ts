@@ -30,6 +30,7 @@ import { TimeoutError, limitedFetch } from '../../../src/lib/http'
 import { handleEvaluationInternal, handleEvaluationReport } from './evaluation'
 import { PAPER_SCHEMAS } from '../../../src/lib/paperSchemas'
 import { isAuthorizedBearer } from './auth'
+import { runScheduled } from './scheduler'
 import { UpstreamShapeError, parseBody, parseUpstream, readStored, type IssueSummary } from '../../../src/lib/validate'
 import {
   AuthExchangeBody,
@@ -47,6 +48,8 @@ export interface Env {
   UPSTOX_CLIENT_SECRET: string
   ALLOWED_ORIGINS: string
   SCAN_SHARED_SECRET: string
+  /** GitHub token (Actions: read and write on this repo) used only to start workflows on time. */
+  GITHUB_DISPATCH_TOKEN?: string
   NIVESH_KV: KVNamespace
 }
 
@@ -448,6 +451,11 @@ export default {
       if (error instanceof TimeoutError) return json({ error: 'upstream_timeout' }, 504, cors)
       throw error
     }
+  },
+
+  // Cloudflare cron trigger (wrangler.toml): starts the scheduled GitHub workflows on time.
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
+    await runScheduled(event.scheduledTime, env)
   },
 }
 

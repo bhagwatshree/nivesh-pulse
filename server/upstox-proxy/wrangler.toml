@@ -10,6 +10,12 @@ compatibility_date = "2026-01-01"
 UPSTOX_CLIENT_ID = "bf33a8bc-53c7-4172-bbf8-4423c98998b6"
 ALLOWED_ORIGINS = "https://bhagwatshree.github.io,http://localhost:5173,http://localhost:4173,http://127.0.0.1:4173"
 
+# On-time scheduler (src/scheduler.ts). GitHub's own schedule ran 6 to 18 hours late, so this trigger
+# starts the GitHub workflows with workflow_dispatch. 02:00 to 10:55 UTC = 07:30 to 16:25 IST, weekdays.
+# Needs the secret GITHUB_DISPATCH_TOKEN:  wrangler secret put GITHUB_DISPATCH_TOKEN
+[triggers]
+crons = ["*/5 2-10 * * 1-5"]
+
 # Stores today's Upstox/Groww session token (for the GitHub Actions
 # screener scan to reuse — see /internal/* routes) and the latest published
 # screener results (for /screener/latest). Holds no data beyond that.

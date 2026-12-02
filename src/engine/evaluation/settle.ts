@@ -6,7 +6,7 @@
 // sell earlier at the stop if a bar reaches it (at the bar's open if it gaps below); never value a trade
 // with a guessed price. Every trade reconciles: gross minus costs equals net.
 //
-// The entry and the exit can be recorded live by their own jobs (09:20 and 15:17 IST). When a stored
+// The entry and the exit can be recorded live by their own jobs (09:25 and 15:20 IST). When a stored
 // entry or exit is passed in, it is used as it is; otherwise it is worked out here from the candles by
 // the same functions, so the two paths cannot disagree.
 

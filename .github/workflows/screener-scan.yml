@@ -12,9 +12,9 @@ name: Nifty 50 screener scan
 # even once on a round-minute cron across a full market session — only
 # manual workflow_dispatch runs did — so this offset is a real fix attempt,
 # not a stylistic preference.
+# Started on time by the Cloudflare cron trigger in server/upstox-proxy (src/scheduler.ts), not by a GitHub
+# schedule: GitHub ran scheduled jobs 6 to 18 hours late. Run it by hand with workflow_dispatch if needed.
 on:
-  schedule:
-    - cron: '7-59/5 3-10 * * 1-5'
   workflow_dispatch:
     inputs:
       force:
